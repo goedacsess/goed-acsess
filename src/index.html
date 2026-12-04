@@ -541,6 +541,7 @@
   .riw-ico.i-servis,.riw-ico.i-masuk{ color:var(--green-t); }
   .riw-ico.i-audit{ color:var(--orange-t); }
   .riw-title{ font-weight:600; font-size:15px; }
+  .lap-scroll{ max-height:420px; overflow:auto; }
   .riw-when{ margin-left:auto; font-size:12px; color:var(--gray); white-space:nowrap; }
   .riw-row2{ display:flex; align-items:center; gap:8px; margin-top:6px; font-size:13px; color:var(--text); min-width:0; }
   .riw-row2 .sep{ width:1px; height:12px; background:var(--border-strong); flex-shrink:0; }
@@ -1391,6 +1392,7 @@
           <button class="btn btn-sm btn-tool" onclick="document.getElementById('importStockFile').click()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Import CSV</button>
           <input type="file" id="importStockFile" accept=".csv,.xlsx,.xls" style="display:none" onchange="importStockCSV(this.files[0])">
           <button class="btn btn-sm btn-tool" onclick="exportExcel('stock')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Export Excel</button>
+          <button class="btn btn-sm btn-tool" onclick="openTransferModal()">Transfer Stok</button>
           <button class="btn" onclick="openStockModal()">+ Tambah Item</button>
         </span>
       </h2>
@@ -1619,6 +1621,21 @@
     </div>
 
     <div class="panel">
+      <h2>Laporan Stok <span class="h2-meta" id="lapStokMeta"></span></h2>
+      <div id="lapStokTable" class="lap-scroll"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Laporan Pelanggan <span class="h2-meta" id="lapPelMeta"></span></h2>
+      <div id="lapPelTable" class="lap-scroll"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Laporan Vendor <span class="h2-meta" id="lapVenMeta"></span></h2>
+      <div id="lapVenTable" class="lap-scroll"></div>
+    </div>
+
+    <div class="panel">
       <h2>Laporan Laba Rugi</h2>
       <div id="labaRugiTable"></div>
     </div>
@@ -1841,9 +1858,9 @@ function bersihParts(v){
     partId:String(p.partId??''), partName:String(p.partName??''), partCost:n(p.partCost), partPrice:n(p.partPrice), qty:Math.max(1,Math.round(n(p.qty)||1))
   }));
 }
-function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method}; }
+function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
 function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod}; }
-function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method}; }
+function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
 function toDbActivity(a){ return {id:a.id, branch_id:a.branch, log_date:a.date, author:a.author, note:a.note}; }
 function fromDbActivity(r){ return {id:r.id, branch:r.branch_id, date:r.log_date, author:r.author, note:r.note}; }
 function toDbFaceEnroll(f){ return {id:f.id, user_id:f.userId, descriptor:f.descriptor}; }
@@ -1851,7 +1868,7 @@ function fromDbFaceEnroll(r){ return {id:r.id, userId:r.user_id, descriptor:r.de
 function toDbAttendance(a){ return {id:a.id, user_id:a.userId, user_name:a.userName, branch_id:a.branch, att_date:a.date, check_type:a.checkType, att_time:a.time}; }
 function fromDbAttendance(r){ return {id:r.id, userId:r.user_id, userName:r.user_name, branch:r.branch_id, date:r.att_date, checkType:r.check_type, time:r.att_time}; }
 function toDbExpense(e){ return {id:e.id, branch_id:e.branch, expense_date:e.date, category:e.cat, description:e.desc, amount:e.amount, payment_method:e.paymentMethod}; }
-function fromDbExpense(r){ return {id:r.id, branch:r.branch_id, date:r.expense_date, cat:r.category, desc:r.description, amount:r.amount, paymentMethod:r.payment_method}; }
+function fromDbExpense(r){ return {id:r.id, branch:r.branch_id, date:r.expense_date, cat:r.category, desc:r.description, amount:r.amount, paymentMethod:r.payment_method, at:r.created_at}; }
 function toDbAudit(a){ return {id:a.id, branch_id:a.branch, audit_date:a.date, audited_by:a.by, items:a.items}; }
 function fromDbAudit(r){
   // items berupa JSON bebas dari server: paksa tiap kolom ke tipenya sebelum dipakai di HTML.
@@ -1860,7 +1877,7 @@ function fromDbAudit(r){
     ...i, id:String(i.id??''), name:String(i.name??''), note:i.note==null?undefined:String(i.note),
     system:n(i.system), physical:n(i.physical), diff:n(i.diff)
   }));
-  return {id:r.id, branch:r.branch_id, date:r.audit_date, by:r.audited_by, items};
+  return {id:r.id, branch:r.branch_id, date:r.audit_date, by:r.audited_by, items, at:r.created_at};
 }
 
 /* ============ DATA GLOBAL ============ */
@@ -3350,7 +3367,7 @@ function notaData(t){
   const items=[[t.issue||'Servis', t.jasa||0]];
   if(t.parts&&t.parts.length) t.parts.forEach(p=>items.push([p.partName+((p.qty||1)>1?' x'+p.qty:''), (p.partPrice||0)*(p.qty||1)]));
   else if(t.partName) items.push([t.partName, t.partPrice||0]);
-  const info=[['No',t.inv],['Tanggal',fmtDateShort(t.date)],['Kasir',currentUser.name],['Customer',t.cust||'-']];
+  const info=[['No',t.inv],['Tanggal',tglJam(t)],['Kasir',currentUser.name],['Customer',t.cust||'-']];
   if(t.phone) info.push(['No.HP',t.phone]);
   info.push(['Device',t.device||'-']);
   const paid=t.paidAmount==null?t.revenue:t.paidAmount;
@@ -3754,6 +3771,74 @@ async function saveAuditEdit(){
 /* Hapus audit: selisih yang dulu diterapkan dibatalkan (stok -= selisih), seperti
    peringatan Kelola bahwa inventori ikut terpengaruh. Barang yang sudah dihapus
    dari stok dilewati. */
+/* ============ STOK TRANSFER ANTAR CABANG ============ */
+/* Dicatat sebagai dua audit (keluar di cabang asal, masuk di cabang tujuan) yang
+   terhubung ke barangnya, jadi tampil di Riwayat dan menghapus salah satunya
+   mengembalikan stok sisi itu saja. */
+let tfQty={};
+function openTransferModal(){
+  if(currentUser.role!=='owner'&&!canAccess('audit')){ alert('Anda tidak punya akses mengubah stok'); return; }
+  const tujuan=branches.filter(b=>b.id!==currentBranch);
+  if(!tujuan.length){ alert('Belum ada cabang lain untuk tujuan transfer.'); return; }
+  tfQty={};
+  showModal(`<h3>Transfer Stok</h3>
+    <p style="color:var(--gray);font-size:13px;margin-bottom:12px">Dari cabang <b>${escH(branchName(currentBranch))}</b>. Stok di sini berkurang, stok di cabang tujuan bertambah.</p>
+    <label for="tf_target">Ke cabang</label>
+    <select id="tf_target">${tujuan.map(b=>`<option value="${b.id}">${escH(b.name)}</option>`).join('')}</select>
+    <label for="tf_cari">Barang</label>
+    <input id="tf_cari" placeholder="Cari nama atau SKU" oninput="tfRender()">
+    <div id="tf_list" style="max-height:40vh;overflow:auto;margin:8px 0 12px"></div>
+    <label for="tf_note">Catatan</label>
+    <input id="tf_note" placeholder="Opsional">
+    <div class="flex-row" style="justify-content:flex-end;margin-top:12px"><span id="tf_sum" style="margin-right:auto;color:var(--gray);font-size:13px"></span><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="simpanTransfer()">Simpan Transfer</button></div>`);
+  tfRender();
+}
+function tfRender(){
+  const q=(document.getElementById('tf_cari').value||'').trim().toLowerCase();
+  const list=bStock().filter(s=>s.qty>0&&(!q||[s.name,s.sku].some(t=>String(t||'').toLowerCase().includes(q)))).slice(0,100);
+  document.getElementById('tf_list').innerHTML=list.length?list.map(s=>`<div class="flex-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line,#eee)">
+      <span><b>${escH(s.name)}</b><div class="sub-line">Stok ${s.qty}${s.sku?' · '+escH(s.sku):''}</div></span>
+      <input type="number" min="0" max="${s.qty}" step="1" inputmode="numeric" style="width:80px" aria-label="Jumlah transfer ${escH(s.name)}" value="${tfQty[s.id]||''}" data-id="${escH(s.id)}" oninput="tfQty[this.dataset.id]=this.value;tfSum()"></div>`).join(''):'<div class="empty">Tidak ada barang berstok yang cocok.</div>';
+  tfSum();
+}
+function tfSum(){ const n=Object.values(tfQty).filter(v=>Number(v)>0); document.getElementById('tf_sum').textContent=n.length?`${n.length} barang, ${n.reduce((a,v)=>a+Number(v),0)} unit`:''; }
+async function simpanTransfer(){
+  const target=val('tf_target'), note=val('tf_note').trim();
+  const pilih=[];
+  for(const [id,v] of Object.entries(tfQty)){
+    if(v===''||v==null) continue;
+    const s=stock.find(x=>x.id===id), q=Number(v); if(!s||q===0) continue;
+    if(!Number.isInteger(q)||q<0||q>s.qty){ alert(`Jumlah "${s.name}" harus bilangan bulat 1 sampai ${s.qty}.`); return; }
+    pilih.push({s,q});
+  }
+  if(!pilih.length){ alert('Isi jumlah transfer minimal satu barang.'); return; }
+  const dari=branchName(currentBranch), ke=branchName(target);
+  if(!(await tanya(`Transfer ${pilih.reduce((a,x)=>a+x.q,0)} unit (${pilih.length} barang) dari ${dari} ke ${ke}?`,{ok:'Transfer'}))) return;
+  if(demoTolakTambah()) return;
+  // Barang di cabang tujuan dicocokkan lewat SKU lalu nama; kalau belum ada dibuat dengan stok 0.
+  const baru=[];
+  const pasang=pilih.map(({s,q})=>{
+    let t=stock.find(x=>x.branch===target&&((s.sku&&x.sku===s.sku)||kunciNama(x.name)===kunciNama(s.name)));
+    if(!t){ t={id:gid(),branch:target,name:s.name,sku:s.sku,category:s.category,qty:0,min:s.min,cost:s.cost,price:s.price}; baru.push(t); }
+    return {s,t,q};
+  });
+  const tgl=todayStr(), by=currentUser.name, catat=a=>`Stok Transfer ${a}`+(note?': '+note:'');
+  const keluar={id:gid(),branch:currentBranch,date:tgl,by,items:pasang.map(({s,q})=>({id:s.id,name:s.name,system:s.qty,physical:s.qty-q,diff:-q,note:catat('ke '+ke)}))};
+  const masuk={id:gid(),branch:target,date:tgl,by,items:pasang.map(({t,q})=>({id:t.id,name:t.name,system:t.qty,physical:t.qty+q,diff:q,note:catat('dari '+dari)}))};
+  closeModal();
+  for(const t of baru){
+    if(!await dbCall(sb.from('stock').insert(toDbStock(t)), 'tambah barang di cabang tujuan')){ renderAll(); return; }
+    stock.push(t);
+  }
+  // Kedua catatan disimpan dalam satu permintaan; stok baru diubah kalau catatannya tersimpan.
+  if(!await dbCall(sb.from('audits').insert([toDbAudit(keluar),toDbAudit(masuk)]), 'simpan transfer stok')){ renderAll(); return; }
+  audits.unshift(masuk,keluar);
+  pasang.forEach(({s,t,q})=>{ s.qty-=q; t.qty+=q; });
+  renderAll();
+  await Promise.all(pasang.flatMap(({s,t,q})=>[dbUbahStok(s,-q,'kurangi stok transfer'),dbUbahStok(t,q,'tambah stok transfer')]));
+  renderAll();
+  alert(`Transfer tersimpan: ${pilih.length} barang dari ${dari} ke ${ke}.`);
+}
 async function delAudit(id){
   if(currentUser.role!=='owner'&&!canAccess('hapus_transaksi')){ alert('Anda tidak punya akses menghapus transaksi'); return; }
   const a=audits.find(x=>x.id===id); if(!a) return;
@@ -4273,169 +4358,195 @@ function handleKelolaFile(file){
 
 function openKelolaImportModal(rows){
   if(!rows.length){ alert('File kosong atau format tidak dikenali.'); return; }
-  const sourceBranches=[...new Set(rows.map(r=>r['Dibuat Oleh']).filter(Boolean))];
   const typeCounts={};
   rows.forEach(r=>{ const t=r['Jenis Transaksi']||'(tidak diketahui)'; typeCounts[t]=(typeCounts[t]||0)+1; });
   showModal(`<h3>Import dari Kelola (Sistem Lama)</h3>
     <p style="color:var(--gray);font-size:13px;margin-bottom:12px">Ditemukan ${rows.length} baris. Ringkasan: ${Object.entries(typeCounts).map(([k,v])=>`${escH(k)}: ${v}`).join(', ')}.</p>
-    <label>Import data dari cabang (sesuai nama di file lama)</label>
-    <select id="kl_source">${sourceBranches.map(b=>`<option value="${escH(b)}">${escH(b)}</option>`).join('')}</select>
     <label>Masukkan ke cabang Goed Access</label>
     <select id="kl_target">${branches.map(b=>`<option value="${b.id}" ${b.id===currentBranch?'selected':''}>${escH(b.name)}</option>`).join('')}</select>
-    <p style="font-size:12px;color:var(--gray);margin-bottom:12px">Servis, pembelian, dan stok audit semuanya dimasukkan sebagai riwayat. Jumlah stok saat ini tidak diubah. Impor ulang file yang sama tidak membuat data dobel.</p>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:12px">Semua baris di file (servis, pembelian, stok audit, stok transfer) dimasukkan sebagai riwayat, apa pun akun pembuatnya. Jumlah stok saat ini tidak diubah. Impor ulang file yang sama tidak membuat data dobel.</p>
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="runKelolaImport()">Mulai Import</button></div>`);
 }
 
 async function runKelolaImport(){
   if(demoTolakImpor()) return;
-  const source=val('kl_source'), target=val('kl_target');
+  const target=val('kl_target');
   closeModal();
-  const rows=kelolaParsedRows.filter(r=>r['Dibuat Oleh']===source);
+  /* Satu file ekspor Kelola = satu outlet. "Dibuat Oleh" berisi akun pembuatnya
+     (bisa akun outlet lain atau email), jadi semua baris ikut, tidak disaring. */
+  const rows=kelolaParsedRows;
   const jenis=r=>String(r['Jenis Transaksi']||'').trim();
-  const KENAL=['Stok Keluar','Stok Masuk','Stok Audit'];
-  const nKeluar=new Set(rows.filter(r=>jenis(r)==='Stok Keluar').map(r=>r['Transaction ID'])).size;
+  const KENAL=['Stok Keluar','Stok Masuk','Stok Audit','Stok Transfer'];
+  const nTrx=j=>new Set(rows.filter(r=>jenis(r)===j).map(r=>r['Transaction ID'])).size;
+  const nKeluar=nTrx('Stok Keluar'), nAudit=nTrx('Stok Audit'), nTransfer=nTrx('Stok Transfer');
   const nMasuk=rows.filter(r=>jenis(r)==='Stok Masuk').length;
-  const nAudit=new Set(rows.filter(r=>jenis(r)==='Stok Audit').map(r=>r['Transaction ID'])).size;
   const nTanpaTgl=rows.filter(r=>!tglImpor(r['Waktu Lokal'])).length;
   const asing=[...new Set(rows.map(jenis).filter(j=>!KENAL.includes(j)))];
-  if(!(await tanya(`Masukkan ${nKeluar} transaksi servis, ${nMasuk} pembelian, dan ${nAudit} stok audit dari "${source}" ke cabang ${branchName(target)}?`
+  if(!(await tanya(`Masukkan ${nKeluar} transaksi servis, ${nMasuk} pembelian, ${nAudit} stok audit`+(nTransfer?`, dan ${nTransfer} stok transfer`:'')+` ke cabang ${branchName(target)}?`
     +(nTanpaTgl?`\n\n${nTanpaTgl} baris tanggalnya tidak terbaca dan tidak bisa dimasukkan.`:'')
     +(asing.length?`\n\nJenis transaksi yang tidak dikenal (tidak dimasukkan): ${asing.join(', ')||'(kosong)'}.`:'')
     +`\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Data yang pernah diimpor tidak dimasukkan dua kali; tanggalnya dibetulkan kalau di file berbeda.`,{ok:'Import'}))) return;
 
-  const keluarGroups={}, masukRows=[], auditGroups={};
   /* Dimasukkan dari yang terlama: daftar di aplikasi menampilkan yang terakhir masuk
      di atas, jadi hasilnya urut terbaru seperti di Kelola. */
   const waktu=r=>waktuImpor(r['Waktu Lokal']);
   const turun=rows.length>1&&waktu(rows[0])>waktu(rows[rows.length-1]);
-  rows.forEach(r=>{
-    const type=jenis(r), tid=r['Transaction ID'];
-    if(type==='Stok Keluar') (keluarGroups[tid]=keluarGroups[tid]||[]).push(r);
-    else if(type==='Stok Masuk') masukRows.push(r);
-    else if(type==='Stok Audit') (auditGroups[tid]=auditGroups[tid]||[]).push(r);
-  });
+  const kronologis=rows.map((r,i)=>({r,i})).sort((a,b)=>waktu(a.r)-waktu(b.r)||(turun?b.i-a.i:a.i-b.i)).map(x=>x.r);
+  // Baris dalam satu transaksi tetap urut file (total & pembayaran ada di baris pertamanya).
+  const grupUrut=j=>{ const g=new Map(); rows.forEach((r,i)=>{ if(jenis(r)!==j) return; const t=r['Transaction ID']; if(!g.has(t)) g.set(t,{i,lines:[]}); g.get(t).lines.push(r); });
+    return [...g].sort((a,b)=>waktu(a[1].lines[0])-waktu(b[1].lines[0])||(turun?b[1].i-a[1].i:a[1].i-b[1].i)).map(([t,x])=>[t,x.lines]); };
+  const keluarGroups=grupUrut('Stok Keluar'), auditGroups=[...grupUrut('Stok Audit'),...grupUrut('Stok Transfer')]
+    .sort((a,b)=>waktu(a[1][0])-waktu(b[1][0]));
 
   let svcCount=0, purCount=0, audCount=0, dobel=0, tglDibetulkan=0, tanpaTgl=0;
-  const gagal=pesan=>{ renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${purCount} pembelian, ${audCount} audit, ${tglDibetulkan} tanggal dibetulkan.\n${pesan||'Perbaiki masalah di atas, lalu import ulang file yang sama: yang sudah masuk tidak akan dobel.'}`); };
-  const betulkanTgl=async(tabel,kolom,rec,date)=>{
-    if(rec.date===date){ dobel++; return true; }
-    if(!await dbCall(sb.from(tabel).update({[kolom]:date}).eq('id',rec.id), 'betulkan tanggal impor kelola')) return false;
-    rec.date=date; tglDibetulkan++; return true;
+  const gagal=pesan=>{ renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${purCount} pembelian, ${audCount} audit, ${tglDibetulkan} data dibetulkan.\n${pesan||'Perbaiki masalah di atas, lalu import ulang file yang sama: yang sudah masuk tidak akan dobel.'}`); };
+  const betulkan=async(tabel,rec,ubah)=>{
+    const kolom=Object.keys(ubah).filter(k=>k==='at'?Date.parse(rec.at)!==Date.parse(ubah.at):rec[k]!==ubah[k]);
+    if(!kolom.length){ dobel++; return true; }
+    const db={date:{services:'service_date',purchases:'purchase_date',audits:'audit_date'}[tabel],inv:'inv',at:'created_at'};
+    if(!await dbCall(sb.from(tabel).update(Object.fromEntries(kolom.map(k=>[db[k],ubah[k]]))).eq('id',rec.id), 'betulkan data impor kelola')) return false;
+    kolom.forEach(k=>{ rec[k]=ubah[k]; }); tglDibetulkan++; return true;
   };
   /* Penanda tetap per baris Kelola (id/nomor yang sama setiap impor), supaya impor ulang
      mengenali data lama walau tanggalnya dulu salah. */
   const kode=v=>String(v??'').replace(/[^\w-]/g,'');
-  const metodeDari=l=>String(pickCol(l,'metode',KELOLA_COLS)).trim();
+  /* Jam transaksi disimpan di created_at (UTC), jadi urutan dan jam sama seperti di Kelola.
+     Waktu Lokal Kelola = WIB; geser = milidetik pengurang agar baris berjam sama tetap urut file. */
+  const isoDari=(wLokal,geser=0)=>new Date(Math.round((wLokal-7/24-25569)*864e5)-geser).toISOString();
+  const teks=v=>String(v??'').trim();
+  const angkaSel=v=>v===''||v==null||!Number.isFinite(Number(v))?null:Number(v);
+  const metodeDari=l=>{ const m=teks(pickCol(l,'metode',KELOLA_COLS)); return m?labelMetode(m):''; };
   const invAda=new Map(services.filter(s=>s.branch===target).map(s=>[s.inv,s]));
   // Impor sebelum 2.7.11 belum memakai nomor KL-: dikenali dari pelanggan, total, dan barang.
   const kunciSvcLama=s=>[s.cust,s.revenue,s.partName].join('|');
   const svcLama=new Map();
   services.filter(s=>s.branch===target&&!String(s.inv).startsWith('KL-')&&!s.phone&&s.status==='Selesai'&&(s.parts||[]).every(p=>!p.partId)).forEach(s=>{ const k=kunciSvcLama(s); (svcLama.get(k)||svcLama.set(k,[]).get(k)).push(s); });
 
-  for(const tid of Object.keys(keluarGroups).map((t,i)=>[t,i]).sort((a,b)=>waktu(keluarGroups[a[0]][0])-waktu(keluarGroups[b[0]][0])||(turun?b[1]-a[1]:a[1]-b[1])).map(x=>x[0])){
-    const lines=keluarGroups[tid];
-    const inv=tid&&tid!=='undefined'?'KL-'+tid:'INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
+  for(const [tid,lines] of keluarGroups){
+    const ada=tid&&tid!=='undefined';
+    // Nomor nota Kelola dipakai apa adanya (INV/2026/11/167); 2.7.11–2.7.14 memakai KL-<Transaction ID>.
+    const inv=teks(lines[0]['Nota'])||(ada?'KL-'+tid:'INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100));
     /* Tanggal tak terbaca dulu diam-diam jadi hari ini; sekarang ditolak supaya laporan tidak menumpuk di hari impor. */
-    const date=tglImpor(lines[0]['Waktu Lokal']);
+    /* Tanggal transaksi = Tanggal Pembayaran 1 (UTC) + 7 jam, seperti yang tampil di Kelola.
+       Waktu Lokal adalah saat nota diketik, bisa beberapa hari setelah transaksinya. */
+    const fBayar=lines.find(l=>teks(l['Tanggal Pembayaran 1']));
+    const wBayar=fBayar?waktuImpor(fBayar['Tanggal Pembayaran 1']):0;
+    const wTrx=wBayar?wBayar+7/24:waktu(lines[0]);
+    const date=wTrx?tglImpor(wTrx):'';
     if(!date){ tanpaTgl++; continue; }
-    const lama=invAda.get(inv);
-    if(lama){ if(!await betulkanTgl('services','service_date',lama,date)) return gagal(); continue; }
-    const custRow=lines.find(l=>l['Nama Pembeli']);
-    const cust=custRow?String(custRow['Nama Pembeli']).trim():'Umum';
+    const at=isoDari(wTrx);
+    const lama=invAda.get(inv)||(ada&&invAda.get('KL-'+tid));
+    if(lama){ invAda.delete(lama.inv); if(!await betulkan('services',lama,{date,inv,at})) return gagal(); invAda.set(inv,lama); continue; }
+    const custRow=lines.find(l=>teks(l['Nama Pembeli']));
+    const cust=custRow?teks(custRow['Nama Pembeli']):'Umum';
     let jasa=0, cogs=0, partPriceSum=0, partNames=[], parts=[], issueParts=[];
     lines.forEach(l=>{
       const price=parseRupiah(l['Harga Jual']);
       const cost=parseRupiah(l['Harga Modal']);
       const qty=Math.abs(+l['Stok Perubahan']||1);
-      const kat=String(l['Kategori']||'').toUpperCase();
-      if(kat==='JASA'){
-        jasa+=price;
-        issueParts.push(String(l['Nama']||'').trim());
+      const nm=teks(l['Nama']);
+      if(teks(l['Kategori']).toUpperCase()==='JASA'||/^JASA\b/i.test(nm)){
+        jasa+=price*qty;
+        issueParts.push(nm);
       } else {
         cogs+=cost*qty; partPriceSum+=price*qty;
-        const nm=String(l['Nama']||'').trim();
         partNames.push(nm+(qty>1?' x'+qty:''));
         parts.push({partId:'', partName:nm, partCost:cost, partPrice:price, qty});
       }
     });
-    const allText=lines.map(l=>l['Nama']).join(' ');
-    const device=extractDeviceGuess(allText);
+    // Total Tagihan, diskon, biaya, dan pembayaran hanya ada di baris pertama transaksi.
+    const f=lines.find(l=>teks(l['Total Tagihan']))||lines[0];
+    const revenue=angkaSel(f['Total Tagihan'])??(jasa+partPriceSum-(angkaSel(f['Diskon'])||0)+(angkaSel(f['Biaya Tambahan'])||0));
+    const catatan=lines.map(l=>teks(l['Catatan'])).find(Boolean);
     const ns={
-      id:gid(), branch:target, inv, date,
-      cust, phone:'', device, issue: issueParts.filter(Boolean)[0]||partNames.join(', ')||'Servis',
+      id:gid(), branch:target, inv, date, at,
+      cust, phone:'', device:extractDeviceGuess(lines.map(l=>l['Nama']).join(' ')),
+      issue: catatan||issueParts.filter(Boolean)[0]||partNames.join(', ')||'Servis',
       parts, partName:partNames.join(', '), partCost:cogs, partPrice:partPriceSum,
-      jasa, revenue: jasa+partPriceSum, cogs,
-      status:'Selesai', paidAmount: jasa+partPriceSum,
+      jasa, revenue, cogs,
+      status:'Selesai', paidAmount: angkaSel(f['Jumlah Terbayar'])??revenue,
       paymentMethod: lines.map(metodeDari).find(Boolean)||'Cash'
     };
     const kembar=(svcLama.get(kunciSvcLama(ns))||[]).shift();
     if(kembar){
-      // Data impor lama: beri nomor KL- dan tanggal yang benar, jangan tambah baru.
-      if(!await dbCall(sb.from('services').update({inv, service_date:date}).eq('id',kembar.id), 'tandai servis impor lama')) return gagal();
-      if(kembar.date!==date) tglDibetulkan++; else dobel++;
-      invAda.delete(kembar.inv); kembar.inv=inv; kembar.date=date; invAda.set(inv,kembar);
+      // Data impor lama: beri nomor nota dan tanggal yang benar, jangan tambah baru.
+      invAda.delete(kembar.inv); if(!await betulkan('services',kembar,{date,inv,at})) return gagal(); invAda.set(inv,kembar);
       continue;
     }
     services.unshift(ns); invAda.set(inv,ns);
-    if(!await dbCall(sb.from('services').insert(toDbService(ns)), 'import kelola servis')){ services=services.filter(x=>x.id!==ns.id); return gagal(); }
+    if(!await dbCall(sb.from('services').insert({...toDbService(ns),created_at:at}), 'import kelola servis')){ services=services.filter(x=>x.id!==ns.id); return gagal(); }
     svcCount++;
   }
 
-  // Pembelian: id tetap dari Transaction ID + urutan barisnya di transaksi itu.
+  // Pembelian: id tetap dari Transaction ID + urutan barisnya di file.
   const beliById=new Map(purchases.map(p=>[p.id,p]));
   // Pembelian hasil impor lama (id acak, tanpa barang stok): dikenali dari barang, qty, dan modal.
   const kunciBeliLama=p=>[p.itemName,p.qty,p.cost].join('|');
   const beliLama=new Map();
   purchases.filter(p=>p.branch===target&&!p.itemId&&!String(p.id).startsWith('kl-')).forEach(p=>{ const k=kunciBeliLama(p); (beliLama.get(k)||beliLama.set(k,[]).get(k)).push(p); });
-  const urutTid={};
-  const masukUrut=masukRows.map((r,i)=>{ const t=kode(r['Transaction ID']); urutTid[t]=(urutTid[t]||0)+1; return {r,i,n:urutTid[t]}; })
-    .sort((a,b)=>waktu(a.r)-waktu(b.r)||(turun?b.i-a.i:a.i-b.i));
-  for(const {r,n} of masukUrut){
+  const urutTid={}, nomorBeli=new Map();
+  rows.forEach(r=>{ if(jenis(r)!=='Stok Masuk') return; const t=kode(r['Transaction ID']); urutTid[t]=(urutTid[t]||0)+1; nomorBeli.set(r,urutTid[t]); });
+  for(const r of kronologis){
+    if(jenis(r)!=='Stok Masuk') continue;
     const tid=kode(r['Transaction ID']);
     const date=tglImpor(r['Waktu Lokal']);
     if(!date){ tanpaTgl++; continue; }
+    const at=isoDari(waktu(r),nomorBeli.get(r)-1);
     const cost=parseRupiah(r['Harga Modal']);
     const qty=Math.abs(+r['Stok Perubahan']||1);
     const np={
-      id:`kl-${kode(target)}-m-${tid}-${n}`, branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
-      qty, cost, total:qty*cost, supplier:String(r['Nama Vendor']||'').trim(),
+      id:`kl-${kode(target)}-m-${tid}-${nomorBeli.get(r)}`, branch:target, date, at, itemId:'', itemName:teks(r['Nama']),
+      qty, cost, total:qty*cost, supplier:teks(r['Nama Vendor'])||teks(r['Catatan']),
       paidAmount: qty*cost, paymentMethod: metodeDari(r)||'Cash'
     };
     const ada=beliById.get(np.id)||(beliLama.get(kunciBeliLama(np))||[]).shift();
-    if(ada){ if(!await betulkanTgl('purchases','purchase_date',ada,date)) return gagal(); continue; }
+    if(ada){ if(!await betulkan('purchases',ada,{date,at})) return gagal(); continue; }
     purchases.unshift(np); beliById.set(np.id,np);
-    if(!await dbCall(sb.from('purchases').insert(toDbPurchase(np)), 'import kelola pembelian')){ purchases=purchases.filter(x=>x.id!==np.id); return gagal(); }
+    if(!await dbCall(sb.from('purchases').insert({...toDbPurchase(np),created_at:at}), 'import kelola pembelian')){ purchases=purchases.filter(x=>x.id!==np.id); return gagal(); }
     purCount++;
   }
 
-  /* Stok Audit masuk sebagai riwayat audit. Stok saat ini tidak diubah, sama seperti
-     servis dan pembelian impor. */
+  /* Stok Audit Kelola berisi hasil hitung fisik (bukan selisih). Stok sistem sebelum
+     audit diambil dari kolom "Stok Sebelum" kalau ada; kalau tidak, dihitung dari riwayat
+     file ini (mulai 0, jadi audit pertama tiap barang bisa kurang tepat). Stok Transfer dicatat sebagai audit berisi tambahan/kurangannya.
+     Barang tidak dihubungkan ke Data Stok: stok saat ini tidak diubah impor, jadi
+     menghapus audit impor juga tidak boleh menggeser stok. */
+  const kunciBrg=r=>teks(r['Kode'])||teks(r['Nama']);
+  const sim=new Map(), sebelum=new Map();
+  for(const r of kronologis){
+    const k=kunciBrg(r), v=+r['Stok Perubahan']||0, j=jenis(r);
+    if(!KENAL.includes(j)) continue;
+    const s=sim.get(k)||0;
+    sebelum.set(r,Math.max(0,s));
+    sim.set(k, j==='Stok Audit'?v:s+v);
+  }
   const auditById=new Map(audits.map(a=>[a.id,a]));
-  const angka=(r,f)=>{ const v=pickCol(r,f,KELOLA_COLS); return v===''||!Number.isFinite(Number(v))?null:Number(v); };
-  for(const tid of Object.keys(auditGroups).map((t,i)=>[t,i]).sort((a,b)=>waktu(auditGroups[a[0]][0])-waktu(auditGroups[b[0]][0])||(turun?b[1]-a[1]:a[1]-b[1])).map(x=>x[0])){
-    const lines=auditGroups[tid];
+  for(const [tid,lines] of auditGroups){
+    const transfer=jenis(lines[0])==='Stok Transfer';
     const date=tglImpor(lines[0]['Waktu Lokal']);
     if(!date){ tanpaTgl+=lines.length; continue; }
-    const id=`kl-${kode(target)}-a-${kode(tid)}`;
+    const id=`kl-${kode(target)}-${transfer?'t':'a'}-${kode(tid)}`;
+    const at=isoDari(waktu(lines[0]));
     const ada=auditById.get(id);
-    if(ada){ if(!await betulkanTgl('audits','audit_date',ada,date)) return gagal(); continue; }
+    if(ada){ if(!await betulkan('audits',ada,{date,at})) return gagal(); continue; }
+    const catatan=lines.map(l=>teks(l['Catatan'])).find(Boolean);
+    const note=transfer?['Stok Transfer',catatan].filter(Boolean).join(': '):catatan;
     const items=lines.map(l=>{
-      const name=String(l['Nama']||'').trim();
-      const diff=Number(l['Stok Perubahan'])||0;
-      let system=angka(l,'stoksebelum'), physical=angka(l,'stoksesudah');
-      if(system==null&&physical!=null) system=physical-diff;
-      if(physical==null&&system!=null) physical=system+diff;
-      const s=stock.find(x=>x.branch===target&&x.name===name);
-      return {id:s?s.id:'', name, system:system??0, physical:physical??diff, diff, note:'Impor Kelola'};
+      // Kolom "Stok Sebelum" (dari layar detail Kelola) dipakai kalau ada; tanpa itu diperkirakan dari riwayat.
+      const v=+l['Stok Perubahan']||0, system=angkaSel(l['Stok Sebelum'])??(sebelum.get(l)||0), physical=transfer?system+v:v;
+      return {id:'', name:teks(l['Nama']), system, physical, diff:physical-system, ...(note?{note}:{})};
     });
-    const na={id, branch:target, date, by:String(pickCol(lines[0],'staf',KELOLA_COLS)||source).trim(), items};
+    const na={id, branch:target, date, at, by:teks(lines[0]['Dibuat Oleh'])||'Kelola', items};
     audits.unshift(na); auditById.set(id,na);
-    if(!await dbCall(sb.from('audits').insert(toDbAudit(na)), 'import kelola audit')){ audits=audits.filter(x=>x.id!==id); return gagal(); }
+    if(!await dbCall(sb.from('audits').insert({...toDbAudit(na),created_at:at}), 'import kelola audit')){ audits=audits.filter(x=>x.id!==id); return gagal(); }
     audCount++;
   }
 
+  // Urutan di memori disamakan dengan urutan muat dari server (created_at terbaru dulu).
+  const urutJam=(a,b)=>(Date.parse(b.at)||Infinity)-(Date.parse(a.at)||Infinity)||0;
+  services.sort(urutJam); purchases.sort(urutJam); audits.sort(urutJam);
   renderAll();
-  alert(`Import selesai.\n${svcCount} transaksi servis, ${purCount} pembelian, dan ${audCount} stok audit berhasil diimport sebagai riwayat.`+(tglDibetulkan?`\n${tglDibetulkan} data yang sudah ada dibetulkan tanggalnya.`:'')+(dobel?`\n${dobel} data sudah pernah diimpor (tidak dimasukkan dua kali).`:'')+(tanpaTgl?`\n${tanpaTgl} baris tidak bisa dimasukkan karena tanggalnya tidak terbaca.`:'')+(asing.length?`\nJenis transaksi tidak dikenal: ${asing.join(', ')}.`:'')+`\nStok saat ini TIDAK diubah.`);
+  alert(`Import selesai.\n${svcCount} transaksi servis, ${purCount} pembelian, dan ${audCount} stok audit berhasil diimport sebagai riwayat.`+(tglDibetulkan?`\n${tglDibetulkan} data yang sudah ada dibetulkan (tanggal/nomor nota).`:'')+(dobel?`\n${dobel} data sudah pernah diimpor (tidak dimasukkan dua kali).`:'')+(tanpaTgl?`\n${tanpaTgl} baris tidak bisa dimasukkan karena tanggalnya tidak terbaca.`:'')+(asing.length?`\nJenis transaksi tidak dikenal: ${asing.join(', ')}.`:'')+`\nStok saat ini TIDAK diubah.`);
 }
 
 /* Penghitung data yang sudah ada per kunci: satu baris di berkas hanya dilewati
@@ -4443,11 +4554,7 @@ async function runKelolaImport(){
    sama tetap masuk dua-duanya. */
 function hitungKunci(list,kunci){ const m=new Map(); list.forEach(x=>{ const k=kunci(x); m.set(k,(m.get(k)||0)+1); }); return m; }
 function sudahAda(m,k){ const n=m.get(k)||0; if(!n) return false; m.set(k,n-1); return true; }
-const KELOLA_COLS={
-  stoksebelum:['stoksebelum','stokawal','stoksistem','stoklama','stoktercatat','jumlahsebelum'],
-  stoksesudah:['stoksesudah','stokakhir','stokfisik','stokbaru','stokaktual','jumlahsesudah'],
-  staf:['staf','staff','namastaf','namastaff','karyawan','kasir','operator','user'],
-  metode:['metodepembayaran','metodebayar','metode','tipepembayaran','jenispembayaran','pembayaran','paymentmethod','paymenttype','payment'] };
+const KELOLA_COLS={ metode:['metodepembayaran1','metodepembayaran','metodebayar','metode','tipepembayaran','jenispembayaran','pembayaran','paymentmethod','paymenttype','payment'] };
 
 /* ============ IMPORT: PENGELUARAN ============ */
 const EXP_COLS={
@@ -4521,6 +4628,14 @@ async function imporPengeluaran(rows){
 }
 
 /* ============ DASHBOARD ============ */
+/* Jam transaksi dari created_at. Kosong kalau tanggal transaksinya sudah diubah ke hari lain
+   (jam pencatatan bukan lagi jam transaksi). */
+function jamTrx(r){
+  const d=r&&r.at?new Date(r.at):null; if(!d||isNaN(d)) return '';
+  const tgl=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return tgl===r.date?d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
+}
+const tglJam=r=>fmtDateShort(r.date)+(jamTrx(r)?' '+jamTrx(r):'');
 function fmtDateShort(dateStr){
   if(!dateStr) return '-';
   const p=String(dateStr).split('-');
@@ -4728,7 +4843,7 @@ function renderDashboard(){
   document.getElementById('dashRecentCount').textContent = sv.length? `Menampilkan ${Math.min(6,sv.length)} dari ${sv.length} data` : '';
   document.getElementById('dashRecent').innerHTML = sv.length? `<table class="dash-table tbl-stack"><thead><tr><th>Invoice</th><th>Customer</th><th>Device &amp; Keluhan</th><th style="text-align:right">Total</th><th style="text-align:center">Status</th></tr></thead><tbody>`+
     sv.slice(0,6).map(t=>`<tr>
-      <td class="td-head" data-l=""><b>${escH(t.inv)}</b><div class="sub-line">${fmtDateShort(t.date)}</div></td>
+      <td class="td-head" data-l=""><b>${escH(t.inv)}</b><div class="sub-line">${tglJam(t)}</div></td>
       <td data-l="Customer"><span><b>${escH(t.cust)}</b>${t.phone?`<div class="sub-line">${escH(t.phone)}</div>`:''}</span></td>
       <td data-l="Servis"><span><span style="color:var(--primary-t);font-weight:600">${escH(t.device||'-')}</span><div class="sub-line">${escH(t.issue||'')}</div></span></td>
       <td data-l="Total" style="text-align:right" class="font-mono"><b>${rp(t.revenue)}</b></td>
@@ -5028,6 +5143,45 @@ function getMonthlyTrend(){
   return {labels:months.map(m=>m.label), revenueData, expenseData};
 }
 
+/* Laporan per barang, per pelanggan, dan per vendor pada periode laporan.
+   Barang dicocokkan lewat id Data Stok, atau namanya kalau tidak terhubung (data impor). */
+const kunciNama=s=>String(s||'').trim().replace(/\s+/g,' ').toUpperCase();
+function lapStokData(start,end){
+  const inP=d=>d>=start&&d<=end;
+  const byId=new Map(bStock().map(s=>[s.id,s])), m=new Map();
+  const row=(id,nama)=>{ const s=byId.get(id); const k=s?'id:'+s.id:kunciNama(nama); if(!k) return null;
+    if(!m.has(k)) m.set(k,{nama:s?s.name:String(nama).trim(),stok:s,masuk:0,keluar:0,audit:0,profit:0}); return m.get(k); };
+  // Barang di Data Stok tanpa id terhubung tetap dicocokkan lewat nama.
+  bStock().forEach(s=>{ const r=row(s.id,s.name); m.set(kunciNama(s.name),r); });
+  bPurchases().forEach(p=>{ if(!inP(p.date)) return; const r=row(p.itemId,p.itemName); if(r) r.masuk+=+p.qty||0; });
+  bServices().forEach(t=>{ if(!inP(t.date)) return;
+    // Data lama menyimpan satu part di partName (parts kosong), sama seperti di Riwayat.
+    const parts=(t.parts&&t.parts.length)?t.parts:(t.partName?[{partId:'',partName:t.partName,partCost:t.partCost,partPrice:t.partPrice,qty:1}]:[]);
+    parts.forEach(p=>{ const r=row(p.partId,p.partName); if(!r) return; const q=+p.qty||1; r.keluar+=q; r.profit+=((+p.partPrice||0)-(+p.partCost||0))*q; }); });
+  bAudits().forEach(a=>{ if(!inP(a.date)) return; (a.items||[]).forEach(i=>{ const r=row(i.id,i.name); if(r) r.audit+=+i.diff||0; }); });
+  return [...new Set(m.values())].filter(r=>r.masuk||r.keluar||r.audit).sort((a,b)=>b.keluar-a.keluar||b.masuk-a.masuk||a.nama.localeCompare(b.nama,'id'));
+}
+function renderLapRincian(start,end){
+  const el=id=>document.getElementById(id); if(!el('lapStokTable')) return;
+  const tabel=(kepala,baris)=>baris.length?`<table class="tbl-stack"><thead><tr>${kepala.map((k,i)=>`<th${i?' style="text-align:right"':''}>${k}</th>`).join('')}</tr></thead><tbody>${baris.join('')}</tbody></table>`:'<div class="empty">Tidak ada data pada periode ini.</div>';
+  const sel=(l,v,i)=>`<td data-l="${l}"${i?' style="text-align:right" class="font-mono"':' class="td-head"'}>${v}</td>`;
+  const stok=lapStokData(start,end), semua=bStock();
+  el('lapStokMeta').textContent=`${stok.length} barang bergerak · ${semua.length} jenis di Data Stok · ${semua.reduce((a,s)=>a+(+s.qty||0),0).toLocaleString('id-ID')} unit`;
+  el('lapStokTable').innerHTML=tabel(['Barang','Masuk','Keluar','Selisih Audit','Profit','Sisa'],stok.map(r=>`<tr>${sel('',escH(r.nama))}${sel('Masuk',r.masuk,1)}${sel('Keluar',r.keluar,1)}${sel('Selisih Audit',(r.audit>0?'+':'')+r.audit,1)}${sel('Profit',rp(r.profit),1)}${sel('Sisa',r.stok?r.stok.qty:'-',1)}</tr>`));
+  const pel=new Map();
+  bServices().forEach(t=>{ if(t.date<start||t.date>end) return; const k=kunciNama(t.cust)||'UMUM';
+    const p=pel.get(k)||pel.set(k,{nama:String(t.cust||'Umum').trim(),hp:'',n:0,jual:0,profit:0}).get(k);
+    p.n++; p.jual+=+t.revenue||0; p.profit+=(+t.revenue||0)-(+t.cogs||0); if(t.phone&&!p.hp) p.hp=t.phone; });
+  const pl=[...pel.values()].sort((a,b)=>b.jual-a.jual);
+  el('lapPelMeta').textContent=pl.length?`${pl.length} pelanggan`:'';
+  el('lapPelTable').innerHTML=tabel(['Pelanggan','Transaksi','Penjualan','Profit'],pl.map(p=>`<tr>${sel('',`<b>${escH(p.nama)}</b>${p.hp?`<div class="sub-line">${escH(p.hp)}</div>`:''}`)}${sel('Transaksi',p.n+'x',1)}${sel('Penjualan',rp(p.jual),1)}${sel('Profit',rp(p.profit),1)}</tr>`));
+  const ven=new Map();
+  bPurchases().forEach(p=>{ if(p.date<start||p.date>end) return; const k=kunciNama(p.supplier)||'-';
+    const v=ven.get(k)||ven.set(k,{nama:String(p.supplier||'').trim()||'Tanpa vendor',n:0,qty:0,total:0}).get(k); v.n++; v.qty+=+p.qty||0; v.total+=+p.total||0; });
+  const vl=[...ven.values()].sort((a,b)=>b.total-a.total);
+  el('lapVenMeta').textContent=vl.length?`${vl.length} vendor`:'';
+  el('lapVenTable').innerHTML=tabel(['Vendor','Pembelian','Unit','Total'],vl.map(v=>`<tr>${sel('',`<b>${escH(v.nama)}</b>`)}${sel('Pembelian',v.n+'x',1)}${sel('Unit',v.qty,1)}${sel('Total',rp(v.total),1)}</tr>`));
+}
 function renderLaporanKeuangan(){
   document.getElementById('lapBranchName').textContent = branchName(currentBranch);
   const sel=document.getElementById('lapPeriod');
@@ -5037,6 +5191,7 @@ function renderLaporanKeuangan(){
   const ak=calcArusKas(start,end);
   const nc=calcNeraca();
   renderLapOverview(period,start,end,nc);
+  renderLapRincian(start,end);
 
   document.getElementById('labaRugiTable').innerHTML = `<table>
     <tr><td>Pendapatan</td><td style="text-align:right">${rp(lr.revenue)}</td></tr>
@@ -5406,7 +5561,7 @@ function riwBuild(){
   });
   if(owner||canAccess('audit')) bAudits().forEach(a=>{
     const items=a.items||[];
-    ev.push({key:'a:'+a.id,id:a.id,type:'audit',date:a.date,pay:null,method:'',buyer:'',vendor:'',
+    ev.push({key:'a:'+a.id,id:a.id,type:'audit',title:/^Stok Transfer/.test(auditNoteOf(a)||'')?'Stok Transfer':'',date:a.date,pay:null,method:'',buyer:'',vendor:'',
       count:items.length,qty:items.filter(i=>i.diff!==0).length,total:0,rec:a,ref:a.by||'',hay:[a.by,auditNoteOf(a),...items.map(i=>i.name)]});
   });
   return ev;
@@ -5445,7 +5600,8 @@ function renderRiwayat(){
   const ev=all.filter(e=>e.date>=start&&e.date<=end
     &&(!type||e.type===type)&&(!buyer||e.buyer===buyer)&&(!vendor||e.vendor===vendor)&&(!method||e.method===method)&&(!pay||e.pay===pay)
     &&(!q||e.hay.some(h=>String(h||'').toLowerCase().includes(q))));
-  ev.sort((a,b)=>b.date.localeCompare(a.date));
+  const jamMs=e=>e.rec&&e.rec.at?Date.parse(e.rec.at)||0:Infinity;
+  ev.sort((a,b)=>b.date.localeCompare(a.date)||jamMs(b)-jamMs(a));
   riwShown=ev;
   if(!ev.length){
     list.innerHTML='<div class="empty">Tidak ada transaksi pada filter ini. Riwayat terisi otomatis dari servis, pembelian stok, dan audit.</div>';
@@ -5461,7 +5617,7 @@ function renderRiwayat(){
     const label=e.type==='audit'?`${e.count} Barang`:`${e.count} Barang`;
     const second=e.type==='audit'?`${e.qty} selisih`:String(e.qty);
     return `<button type="button" class="riw-item${on?' sel':''}" role="option" aria-selected="${on}" data-k="${escH(e.key)}" onclick="riwPick(this.dataset.k)">
-      <div class="riw-row1"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><span class="riw-title">${RIW_TITLE[e.type]}</span>${badge}<span class="riw-when">${riwDate(e.date)}</span></div>
+      <div class="riw-row1"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><span class="riw-title">${e.title||RIW_TITLE[e.type]}</span>${badge}<span class="riw-when">${riwDate(e.date)}${jamTrx(e.rec)?` <span class="riw-jam">${jamTrx(e.rec)}</span>`:''}</span></div>
       <div class="riw-row2"><span>${label}</span><span class="sep"></span><span>${second}</span><span class="sep"></span><span class="who">${escH(who||'-')}</span>${e.type==='servis'&&e.ref?`<span class="aside">${escH(e.ref)}</span>`:''}</div>
       <span class="riw-val ${e.type==='servis'?'neg':e.type==='masuk'?'pos':'mid'}">${e.type==='servis'?'-':e.type==='masuk'?'+':''}${e.qty}</span></button>`;
   }).join('')+(ev.length>shown.length?`<div style="padding:12px 16px"><button class="btn btn-tool btn-sm" onclick="riwLimit+=RIW_STEP;renderRiwayat()">Tampilkan lebih banyak (${ev.length-shown.length})</button></div>`:'');
@@ -5485,7 +5641,7 @@ function riwDetailHTML(e){
   const IC_STATUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg>';
   const kv=(k,v)=>`<div class="riw-d-kv"><span class="dim">${k}</span><span>${v}</span></div>`;
   const payBadge=e.pay==='lunas'?'<span class="riw-badge ok">Lunas</span>':e.pay==='belum'?'<span class="riw-badge warn">Belum Lunas</span>':'';
-  const head=(tools)=>`<div class="riw-d-head"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><h3>${RIW_TITLE[e.type]}</h3>${payBadge}<span class="riw-when" style="margin-left:0">${riwDate(e.date)}</span><div class="riw-d-tools">${tools}</div></div>`;
+  const head=(tools)=>`<div class="riw-d-head"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><h3>${e.title||RIW_TITLE[e.type]}</h3>${payBadge}<span class="riw-when" style="margin-left:0">${riwDate(e.date)}${jamTrx(e.rec)?' '+jamTrx(e.rec):''}</span><div class="riw-d-tools">${tools}</div></div>`;
 
   if(e.type==='servis'){
     const t=e.rec, paid=t.paidAmount==null?t.revenue:t.paidAmount;
