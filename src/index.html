@@ -1499,6 +1499,8 @@
       <select id="expMonth" aria-label="Bulan" onchange="renderPengeluaran()"></select>
       <select id="expCat" aria-label="Kategori" onchange="renderPengeluaran()"><option value="">Semua Kategori</option></select>
       <button class="btn btn-tool" onclick="downloadPengeluaran()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 20h16"/></svg>Download Excel</button>
+      <button class="btn btn-tool" onclick="document.getElementById('importExpenseFile').click()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/><path d="M4 20h16"/></svg>Import</button>
+      <input type="file" id="importExpenseFile" accept=".csv,.xlsx,.xls" style="display:none" onchange="importExpenseFile(this.files[0])">
     </div>
     <div class="panel exp-summary" id="expSummary"></div>
     <div id="pengeluaranTable"></div>
@@ -4121,8 +4123,8 @@ const STOCK_COLS={
   price:['hargajual','harga','jual','sellprice','sellingprice','price']
 };
 const normKey=k=>String(k).toLowerCase().replace(/[^a-z0-9]/g,'');
-function pickCol(row,field){
-  const keys=Object.keys(row), want=STOCK_COLS[field];
+function pickCol(row,field,cols=STOCK_COLS){
+  const keys=Object.keys(row), want=cols[field];
   for(const w of want){ const k=keys.find(k=>normKey(k)===w); if(k!==undefined&&row[k]!==''&&row[k]!=null) return row[k]; }
   return '';
 }
@@ -4242,7 +4244,7 @@ function parseRupiah(str){ return Math.abs(parseMoney(str)); }
 function parseKelolaDate(str){
   const m=String(str).match(/(\d{1,2})\s+(\w{3})\s+(\d{4})/);
   if(!m) return todayStr();
-  const MONTHS={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
+  const MONTHS={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Mei:'05',Jun:'06',Jul:'07',Aug:'08',Agu:'08',Agt:'08',Sep:'09',Oct:'10',Okt:'10',Nov:'11',Dec:'12',Des:'12'};
   const day=m[1].padStart(2,'0'), month=MONTHS[m[2]]||'01', year=m[3];
   return `${year}-${month}-${day}`;
 }
@@ -4289,6 +4291,9 @@ async function runKelolaImport(){
   const source=val('kl_source'), target=val('kl_target');
   closeModal();
   const rows=kelolaParsedRows.filter(r=>r['Dibuat Oleh']===source);
+  const nKeluar=new Set(rows.filter(r=>r['Jenis Transaksi']==='Stok Keluar').map(r=>r['Transaction ID'])).size;
+  const nMasuk=rows.filter(r=>r['Jenis Transaksi']==='Stok Masuk').length;
+  if(!(await tanya(`Masukkan ${nKeluar} transaksi servis dan ${nMasuk} pembelian dari "${source}" ke cabang ${branchName(target)}?\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Transaksi yang pernah diimpor sebelumnya akan dilewati, jadi impor ulang file yang sama tidak membuat data dobel.`,{ok:'Import'}))) return;
 
   const keluarGroups={}, masukRows=[];
   rows.forEach(r=>{
@@ -4303,10 +4308,15 @@ async function runKelolaImport(){
     // Stok Audit sengaja dilewati
   });
 
-  let svcCount=0, purCount=0;
+  let svcCount=0, purCount=0, dobel=0;
+  const metodeDari=l=>String(pickCol(l,'metode',KELOLA_COLS)).trim();
+  const invAda=new Set(services.filter(s=>s.branch===target).map(s=>s.inv));
 
   for(const tid in keluarGroups){
     const lines=keluarGroups[tid];
+    // Transaction ID Kelola jadi nomor invoice, supaya impor ulang bisa mengenali transaksi yang sudah masuk.
+    const inv=tid&&tid!=='undefined'?'KL-'+tid:'INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
+    if(invAda.has(inv)){ dobel++; continue; }
     const custRow=lines.find(l=>l['Nama Pembeli']);
     const cust=custRow?String(custRow['Nama Pembeli']).trim():'Umum';
     const date=parseKelolaDate(lines[0]['Waktu Lokal']);
@@ -4328,20 +4338,23 @@ async function runKelolaImport(){
     });
     const allText=lines.map(l=>l['Nama']).join(' ');
     const device=extractDeviceGuess(allText);
-    const inv='INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
     const ns={
       id:gid(), branch:target, inv, date,
       cust, phone:'', device, issue: issueParts.filter(Boolean)[0]||partNames.join(', ')||'Servis',
       parts, partName:partNames.join(', '), partCost:cogs, partPrice:partPriceSum,
       jasa, revenue: jasa+partPriceSum, cogs,
-      status:'Selesai', paidAmount: jasa+partPriceSum
+      status:'Selesai', paidAmount: jasa+partPriceSum,
+      paymentMethod: lines.map(metodeDari).find(Boolean)||'Cash'
     };
-    services.unshift(ns);
+    services.unshift(ns); invAda.add(inv);
     const ok=await dbCall(sb.from('services').insert(toDbService(ns)), 'import kelola servis');
     if(!ok){ services=services.filter(x=>x.id!==ns.id); renderAll(); alert(`Import dihentikan setelah ${svcCount} transaksi servis berhasil masuk.\nPerbaiki masalah di atas, lalu import ulang (hapus dulu data yang sempat masuk lewat menu Hapus, supaya tidak dobel).`); return; }
     svcCount++;
   }
 
+  // Pembelian tidak punya kolom nomor, jadi yang dianggap sama: tanggal, barang, qty, dan modal yang sama.
+  const kunciBeli=p=>[p.date,p.itemName,p.qty,p.cost].join('|');
+  const beliAda=hitungKunci(purchases.filter(p=>p.branch===target),kunciBeli);
   for(const r of masukRows){
     const date=parseKelolaDate(r['Waktu Lokal']);
     const cost=parseRupiah(r['Harga Modal']);
@@ -4349,8 +4362,9 @@ async function runKelolaImport(){
     const np={
       id:gid(), branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
       qty, cost, total:qty*cost, supplier:String(r['Nama Vendor']||'').trim(),
-      paidAmount: qty*cost
+      paidAmount: qty*cost, paymentMethod: metodeDari(r)||'Cash'
     };
+    if(sudahAda(beliAda,kunciBeli(np))){ dobel++; continue; }
     purchases.unshift(np);
     const ok=await dbCall(sb.from('purchases').insert(toDbPurchase(np)), 'import kelola pembelian');
     if(!ok){ purchases=purchases.filter(x=>x.id!==np.id); renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${purCount} pembelian.\nPerbaiki masalah di atas, lalu import ulang.`); return; }
@@ -4358,7 +4372,77 @@ async function runKelolaImport(){
   }
 
   renderAll();
-  alert(`Import selesai.\n${svcCount} transaksi servis & ${purCount} pembelian berhasil diimport sebagai riwayat.\nStok saat ini TIDAK diubah.`);
+  alert(`Import selesai.\n${svcCount} transaksi servis & ${purCount} pembelian berhasil diimport sebagai riwayat.`+(dobel?`\n${dobel} data dilewati karena sudah pernah diimpor.`:'')+`\nStok saat ini TIDAK diubah.`);
+}
+
+/* Penghitung data yang sudah ada per kunci: satu baris di berkas hanya dilewati
+   sebanyak kembarannya yang sudah tersimpan, jadi dua pengeluaran sama di hari yang
+   sama tetap masuk dua-duanya. */
+function hitungKunci(list,kunci){ const m=new Map(); list.forEach(x=>{ const k=kunci(x); m.set(k,(m.get(k)||0)+1); }); return m; }
+function sudahAda(m,k){ const n=m.get(k)||0; if(!n) return false; m.set(k,n-1); return true; }
+const KELOLA_COLS={ metode:['metodepembayaran','metodebayar','metode','tipepembayaran','jenispembayaran','pembayaran','paymentmethod','paymenttype','payment'] };
+
+/* ============ IMPORT: PENGELUARAN ============ */
+const EXP_COLS={
+  date:['tanggal','tgl','waktu','waktulokal','tanggaltransaksi','date'],
+  cat:['kategori','kategoripengeluaran','category','jenispengeluaran'],
+  desc:['catatan','keterangan','deskripsi','description','note','nama','namapengeluaran'],
+  method:KELOLA_COLS.metode,
+  amount:['nominal','jumlah','total','amount','biaya','pengeluaran','jumlahpengeluaran']
+};
+/* Tanggal dari ekspor sendiri (2026-10-25), Excel (angka seri), 25/10/2026, atau Kelola (25 Okt 2026). '' = tidak terbaca. */
+function tglImpor(v){
+  if(typeof v==='number'&&v>20000) return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);
+  const t=String(v||'').trim();
+  let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0];
+  m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return /\d{1,2}\s+[A-Za-z]{3}\w*\s+\d{4}/.test(t)?parseKelolaDate(t.replace(/(\d)\s+([A-Za-z])([A-Za-z]{2})\w*/,(x,d,a,b)=>`${d} ${a.toUpperCase()}${b.toLowerCase()}`)):'';
+}
+function bacaTabel(file){
+  return new Promise((ok,gagal)=>{
+    if(/\.xlsx?$/i.test(file.name)){
+      const r=new FileReader();
+      r.onload=e=>{ try{ const wb=XLSX.read(e.target.result,{type:'array'}); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})); }catch(err){ gagal(err); } };
+      r.onerror=()=>gagal(r.error); r.readAsArrayBuffer(file);
+    } else Papa.parse(file,{header:true,skipEmptyLines:true,complete:x=>ok(x.data),error:gagal});
+  });
+}
+async function importExpenseFile(file){
+  const reset=()=>{ document.getElementById('importExpenseFile').value=''; };
+  if(!file) return;
+  if(demoTolakImpor()){ reset(); return; }
+  let rows;
+  try{ rows=await bacaTabel(file); }catch(err){ alert('Gagal membaca file: '+err.message); reset(); return; }
+  reset();
+  await imporPengeluaran(rows);
+}
+async function imporPengeluaran(rows){
+  const data=[]; let bad=0;
+  for(const r of rows){
+    const date=tglImpor(pickCol(r,'date',EXP_COLS)), amount=Math.abs(parseMoney(pickCol(r,'amount',EXP_COLS)));
+    if(!date||!amount){ bad++; continue; }
+    data.push({ id:gid(), branch:currentBranch, date, amount,
+      cat:String(pickCol(r,'cat',EXP_COLS)).trim()||'Lainnya',
+      desc:String(pickCol(r,'desc',EXP_COLS)).trim(),
+      paymentMethod:String(pickCol(r,'method',EXP_COLS)).trim()||'Cash' });
+  }
+  if(!data.length){ alert('Tidak ada pengeluaran yang terbaca. Pastikan file punya kolom Tanggal dan Nominal (atau Jumlah).'); return; }
+  if(!(await tanya(`Masukkan ${data.length} pengeluaran ke cabang ${branchName(currentBranch)}?\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Pengeluaran yang sama persis (tanggal, kategori, catatan, nominal) yang sudah ada di cabang ini akan dilewati.`,{ok:'Import'}))) return;
+  const kunci=e=>[e.date,e.cat,e.desc||'',e.amount].join('|');
+  const ada=hitungKunci(expenses.filter(e=>e.branch===currentBranch),kunci);
+  let added=0, dobel=0;
+  for(const ne of data){
+    if(sudahAda(ada,kunci(ne))){ dobel++; continue; }
+    expenses.unshift(ne);
+    if(!await dbCall(sb.from('expenses').insert(toDbExpense(ne)), 'import pengeluaran')){
+      expenses=expenses.filter(x=>x.id!==ne.id); renderAll();
+      alert(`Import dihentikan setelah ${added} pengeluaran berhasil masuk.\nPerbaiki masalah di atas, lalu import ulang file yang sama: yang sudah masuk akan dilewati.`);
+      return;
+    }
+    added++;
+  }
+  renderAll();
+  alert(`Import selesai.\nPengeluaran baru: ${added}`+(dobel?`\nDilewati karena sudah ada: ${dobel}`:'')+(bad?`\nBaris tanpa tanggal atau nominal yang terbaca: ${bad}`:''));
 }
 
 /* ============ DASHBOARD ============ */
