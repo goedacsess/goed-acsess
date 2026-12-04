@@ -4282,7 +4282,7 @@ function openKelolaImportModal(rows){
     <select id="kl_source">${sourceBranches.map(b=>`<option value="${escH(b)}">${escH(b)}</option>`).join('')}</select>
     <label>Masukkan ke cabang Goed Access</label>
     <select id="kl_target">${branches.map(b=>`<option value="${b.id}" ${b.id===currentBranch?'selected':''}>${escH(b.name)}</option>`).join('')}</select>
-    <p style="font-size:12px;color:var(--gray);margin-bottom:12px">Data "Stok Audit" akan dilewati (belum didukung). Import ini murni menambah riwayat, jumlah stok saat ini tidak diubah.</p>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:12px">Servis, pembelian, dan stok audit semuanya dimasukkan sebagai riwayat. Jumlah stok saat ini tidak diubah. Impor ulang file yang sama tidak membuat data dobel.</p>
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="runKelolaImport()">Mulai Import</button></div>`);
 }
 
@@ -4291,43 +4291,51 @@ async function runKelolaImport(){
   const source=val('kl_source'), target=val('kl_target');
   closeModal();
   const rows=kelolaParsedRows.filter(r=>r['Dibuat Oleh']===source);
-  const nKeluar=new Set(rows.filter(r=>r['Jenis Transaksi']==='Stok Keluar').map(r=>r['Transaction ID'])).size;
-  const nMasuk=rows.filter(r=>r['Jenis Transaksi']==='Stok Masuk').length;
+  const jenis=r=>String(r['Jenis Transaksi']||'').trim();
+  const KENAL=['Stok Keluar','Stok Masuk','Stok Audit'];
+  const nKeluar=new Set(rows.filter(r=>jenis(r)==='Stok Keluar').map(r=>r['Transaction ID'])).size;
+  const nMasuk=rows.filter(r=>jenis(r)==='Stok Masuk').length;
+  const nAudit=new Set(rows.filter(r=>jenis(r)==='Stok Audit').map(r=>r['Transaction ID'])).size;
   const nTanpaTgl=rows.filter(r=>!tglImpor(r['Waktu Lokal'])).length;
-  if(!(await tanya(`Masukkan ${nKeluar} transaksi servis dan ${nMasuk} pembelian dari "${source}" ke cabang ${branchName(target)}?`+(nTanpaTgl?`\n\n${nTanpaTgl} baris tanggalnya tidak terbaca dan akan dilewati.`:'')+`\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Transaksi yang pernah diimpor akan dilewati, dan tanggalnya dibetulkan kalau di file berbeda.`,{ok:'Import'}))) return;
+  const asing=[...new Set(rows.map(jenis).filter(j=>!KENAL.includes(j)))];
+  if(!(await tanya(`Masukkan ${nKeluar} transaksi servis, ${nMasuk} pembelian, dan ${nAudit} stok audit dari "${source}" ke cabang ${branchName(target)}?`
+    +(nTanpaTgl?`\n\n${nTanpaTgl} baris tanggalnya tidak terbaca dan tidak bisa dimasukkan.`:'')
+    +(asing.length?`\n\nJenis transaksi yang tidak dikenal (tidak dimasukkan): ${asing.join(', ')||'(kosong)'}.`:'')
+    +`\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Data yang pernah diimpor tidak dimasukkan dua kali; tanggalnya dibetulkan kalau di file berbeda.`,{ok:'Import'}))) return;
 
-  const keluarGroups={}, masukRows=[];
+  const keluarGroups={}, masukRows=[], auditGroups={};
   rows.forEach(r=>{
-    const type=r['Jenis Transaksi'];
-    if(type==='Stok Keluar'){
-      const tid=r['Transaction ID'];
-      if(!keluarGroups[tid]) keluarGroups[tid]=[];
-      keluarGroups[tid].push(r);
-    } else if(type==='Stok Masuk'){
-      masukRows.push(r);
-    }
-    // Stok Audit sengaja dilewati
+    const type=jenis(r), tid=r['Transaction ID'];
+    if(type==='Stok Keluar') (keluarGroups[tid]=keluarGroups[tid]||[]).push(r);
+    else if(type==='Stok Masuk') masukRows.push(r);
+    else if(type==='Stok Audit') (auditGroups[tid]=auditGroups[tid]||[]).push(r);
   });
 
-  let svcCount=0, purCount=0, dobel=0, tglDibetulkan=0, tanpaTgl=0;
+  let svcCount=0, purCount=0, audCount=0, dobel=0, tglDibetulkan=0, tanpaTgl=0;
+  const gagal=pesan=>{ renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${purCount} pembelian, ${audCount} audit, ${tglDibetulkan} tanggal dibetulkan.\n${pesan||'Perbaiki masalah di atas, lalu import ulang file yang sama: yang sudah masuk tidak akan dobel.'}`); };
+  const betulkanTgl=async(tabel,kolom,rec,date)=>{
+    if(rec.date===date){ dobel++; return true; }
+    if(!await dbCall(sb.from(tabel).update({[kolom]:date}).eq('id',rec.id), 'betulkan tanggal impor kelola')) return false;
+    rec.date=date; tglDibetulkan++; return true;
+  };
+  /* Penanda tetap per baris Kelola (id/nomor yang sama setiap impor), supaya impor ulang
+     mengenali data lama walau tanggalnya dulu salah. */
+  const kode=v=>String(v??'').replace(/[^\w-]/g,'');
   const metodeDari=l=>String(pickCol(l,'metode',KELOLA_COLS)).trim();
   const invAda=new Map(services.filter(s=>s.branch===target).map(s=>[s.inv,s]));
+  // Impor sebelum 2.7.11 belum memakai nomor KL-: dikenali dari pelanggan, total, dan barang.
+  const kunciSvcLama=s=>[s.cust,s.revenue,s.partName].join('|');
+  const svcLama=new Map();
+  services.filter(s=>s.branch===target&&!String(s.inv).startsWith('KL-')&&!s.phone&&s.status==='Selesai'&&(s.parts||[]).every(p=>!p.partId)).forEach(s=>{ const k=kunciSvcLama(s); (svcLama.get(k)||svcLama.set(k,[]).get(k)).push(s); });
 
   for(const tid in keluarGroups){
     const lines=keluarGroups[tid];
-    // Transaction ID Kelola jadi nomor invoice, supaya impor ulang bisa mengenali transaksi yang sudah masuk.
     const inv=tid&&tid!=='undefined'?'KL-'+tid:'INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
     /* Tanggal tak terbaca dulu diam-diam jadi hari ini; sekarang ditolak supaya laporan tidak menumpuk di hari impor. */
     const date=tglImpor(lines[0]['Waktu Lokal']);
     if(!date){ tanpaTgl++; continue; }
     const lama=invAda.get(inv);
-    if(lama){
-      if(lama.date!==date){
-        const ok=await dbCall(sb.from('services').update({service_date:date}).eq('id',lama.id), 'betulkan tanggal impor kelola');
-        if(ok){ lama.date=date; tglDibetulkan++; } else { renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${tglDibetulkan} tanggal dibetulkan.`); return; }
-      } else dobel++;
-      continue;
-    }
+    if(lama){ if(!await betulkanTgl('services','service_date',lama,date)) return gagal(); continue; }
     const custRow=lines.find(l=>l['Nama Pembeli']);
     const cust=custRow?String(custRow['Nama Pembeli']).trim():'Umum';
     let jasa=0, cogs=0, partPriceSum=0, partNames=[], parts=[], issueParts=[];
@@ -4356,34 +4364,73 @@ async function runKelolaImport(){
       status:'Selesai', paidAmount: jasa+partPriceSum,
       paymentMethod: lines.map(metodeDari).find(Boolean)||'Cash'
     };
+    const kembar=(svcLama.get(kunciSvcLama(ns))||[]).shift();
+    if(kembar){
+      // Data impor lama: beri nomor KL- dan tanggal yang benar, jangan tambah baru.
+      if(!await dbCall(sb.from('services').update({inv, service_date:date}).eq('id',kembar.id), 'tandai servis impor lama')) return gagal();
+      if(kembar.date!==date) tglDibetulkan++; else dobel++;
+      invAda.delete(kembar.inv); kembar.inv=inv; kembar.date=date; invAda.set(inv,kembar);
+      continue;
+    }
     services.unshift(ns); invAda.set(inv,ns);
-    const ok=await dbCall(sb.from('services').insert(toDbService(ns)), 'import kelola servis');
-    if(!ok){ services=services.filter(x=>x.id!==ns.id); renderAll(); alert(`Import dihentikan setelah ${svcCount} transaksi servis berhasil masuk.\nPerbaiki masalah di atas, lalu import ulang (hapus dulu data yang sempat masuk lewat menu Hapus, supaya tidak dobel).`); return; }
+    if(!await dbCall(sb.from('services').insert(toDbService(ns)), 'import kelola servis')){ services=services.filter(x=>x.id!==ns.id); return gagal(); }
     svcCount++;
   }
 
-  // Pembelian tidak punya kolom nomor, jadi yang dianggap sama: tanggal, barang, qty, dan modal yang sama.
-  const kunciBeli=p=>[p.date,p.itemName,p.qty,p.cost].join('|');
-  const beliAda=hitungKunci(purchases.filter(p=>p.branch===target),kunciBeli);
+  // Pembelian: id tetap dari Transaction ID + urutan barisnya di transaksi itu.
+  const beliById=new Map(purchases.map(p=>[p.id,p]));
+  // Pembelian hasil impor lama (id acak, tanpa barang stok): dikenali dari barang, qty, dan modal.
+  const kunciBeliLama=p=>[p.itemName,p.qty,p.cost].join('|');
+  const beliLama=new Map();
+  purchases.filter(p=>p.branch===target&&!p.itemId&&!String(p.id).startsWith('kl-')).forEach(p=>{ const k=kunciBeliLama(p); (beliLama.get(k)||beliLama.set(k,[]).get(k)).push(p); });
+  const urutTid={};
   for(const r of masukRows){
+    const tid=kode(r['Transaction ID']);
+    urutTid[tid]=(urutTid[tid]||0)+1;
     const date=tglImpor(r['Waktu Lokal']);
     if(!date){ tanpaTgl++; continue; }
     const cost=parseRupiah(r['Harga Modal']);
     const qty=Math.abs(+r['Stok Perubahan']||1);
     const np={
-      id:gid(), branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
+      id:`kl-${kode(target)}-m-${tid}-${urutTid[tid]}`, branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
       qty, cost, total:qty*cost, supplier:String(r['Nama Vendor']||'').trim(),
       paidAmount: qty*cost, paymentMethod: metodeDari(r)||'Cash'
     };
-    if(sudahAda(beliAda,kunciBeli(np))){ dobel++; continue; }
-    purchases.unshift(np);
-    const ok=await dbCall(sb.from('purchases').insert(toDbPurchase(np)), 'import kelola pembelian');
-    if(!ok){ purchases=purchases.filter(x=>x.id!==np.id); renderAll(); alert(`Import dihentikan. Berhasil sebelum error: ${svcCount} servis, ${purCount} pembelian.\nPerbaiki masalah di atas, lalu import ulang.`); return; }
+    const ada=beliById.get(np.id)||(beliLama.get(kunciBeliLama(np))||[]).shift();
+    if(ada){ if(!await betulkanTgl('purchases','purchase_date',ada,date)) return gagal(); continue; }
+    purchases.unshift(np); beliById.set(np.id,np);
+    if(!await dbCall(sb.from('purchases').insert(toDbPurchase(np)), 'import kelola pembelian')){ purchases=purchases.filter(x=>x.id!==np.id); return gagal(); }
     purCount++;
   }
 
+  /* Stok Audit masuk sebagai riwayat audit. Stok saat ini tidak diubah, sama seperti
+     servis dan pembelian impor. */
+  const auditById=new Map(audits.map(a=>[a.id,a]));
+  const angka=(r,f)=>{ const v=pickCol(r,f,KELOLA_COLS); return v===''||!Number.isFinite(Number(v))?null:Number(v); };
+  for(const tid in auditGroups){
+    const lines=auditGroups[tid];
+    const date=tglImpor(lines[0]['Waktu Lokal']);
+    if(!date){ tanpaTgl+=lines.length; continue; }
+    const id=`kl-${kode(target)}-a-${kode(tid)}`;
+    const ada=auditById.get(id);
+    if(ada){ if(!await betulkanTgl('audits','audit_date',ada,date)) return gagal(); continue; }
+    const items=lines.map(l=>{
+      const name=String(l['Nama']||'').trim();
+      const diff=Number(l['Stok Perubahan'])||0;
+      let system=angka(l,'stoksebelum'), physical=angka(l,'stoksesudah');
+      if(system==null&&physical!=null) system=physical-diff;
+      if(physical==null&&system!=null) physical=system+diff;
+      const s=stock.find(x=>x.branch===target&&x.name===name);
+      return {id:s?s.id:'', name, system:system??0, physical:physical??diff, diff, note:'Impor Kelola'};
+    });
+    const na={id, branch:target, date, by:String(pickCol(lines[0],'staf',KELOLA_COLS)||source).trim(), items};
+    audits.unshift(na); auditById.set(id,na);
+    if(!await dbCall(sb.from('audits').insert(toDbAudit(na)), 'import kelola audit')){ audits=audits.filter(x=>x.id!==id); return gagal(); }
+    audCount++;
+  }
+
   renderAll();
-  alert(`Import selesai.\n${svcCount} transaksi servis & ${purCount} pembelian berhasil diimport sebagai riwayat.`+(tglDibetulkan?`\n${tglDibetulkan} transaksi yang sudah ada dibetulkan tanggalnya.`:'')+(dobel?`\n${dobel} data dilewati karena sudah pernah diimpor.`:'')+(tanpaTgl?`\n${tanpaTgl} data dilewati karena tanggalnya tidak terbaca.`:'')+`\nStok saat ini TIDAK diubah.`);
+  alert(`Import selesai.\n${svcCount} transaksi servis, ${purCount} pembelian, dan ${audCount} stok audit berhasil diimport sebagai riwayat.`+(tglDibetulkan?`\n${tglDibetulkan} data yang sudah ada dibetulkan tanggalnya.`:'')+(dobel?`\n${dobel} data sudah pernah diimpor (tidak dimasukkan dua kali).`:'')+(tanpaTgl?`\n${tanpaTgl} baris tidak bisa dimasukkan karena tanggalnya tidak terbaca.`:'')+(asing.length?`\nJenis transaksi tidak dikenal: ${asing.join(', ')}.`:'')+`\nStok saat ini TIDAK diubah.`);
 }
 
 /* Penghitung data yang sudah ada per kunci: satu baris di berkas hanya dilewati
@@ -4391,7 +4438,11 @@ async function runKelolaImport(){
    sama tetap masuk dua-duanya. */
 function hitungKunci(list,kunci){ const m=new Map(); list.forEach(x=>{ const k=kunci(x); m.set(k,(m.get(k)||0)+1); }); return m; }
 function sudahAda(m,k){ const n=m.get(k)||0; if(!n) return false; m.set(k,n-1); return true; }
-const KELOLA_COLS={ metode:['metodepembayaran','metodebayar','metode','tipepembayaran','jenispembayaran','pembayaran','paymentmethod','paymenttype','payment'] };
+const KELOLA_COLS={
+  stoksebelum:['stoksebelum','stokawal','stoksistem','stoklama','stoktercatat','jumlahsebelum'],
+  stoksesudah:['stoksesudah','stokakhir','stokfisik','stokbaru','stokaktual','jumlahsesudah'],
+  staf:['staf','staff','namastaf','namastaff','karyawan','kasir','operator','user'],
+  metode:['metodepembayaran','metodebayar','metode','tipepembayaran','jenispembayaran','pembayaran','paymentmethod','paymenttype','payment'] };
 
 /* ============ IMPORT: PENGELUARAN ============ */
 const EXP_COLS={
