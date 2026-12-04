@@ -2124,7 +2124,7 @@ function openEditPaymentMethodModal(type,id){
   const src = type==='service'?services : type==='purchase'?purchases : expenses;
   const rec = src.find(x=>x.id===id);
   if(!rec) return;
-  const label = type==='service'?`${escH(rec.inv)} • ${escH(rec.cust)}` : type==='purchase'?rec.itemName : (rec.desc||rec.cat);
+  const label = type==='service'?`${escH(rec.inv)} • ${escH(rec.cust)}` : type==='purchase'?escH(rec.itemName) : escH(rec.desc||rec.cat);
   showModal(`<h3>Ubah Metode Pembayaran</h3>
     <p style="color:var(--gray);font-size:14px;margin-bottom:12px">${label}</p>
     <label>Metode Pembayaran</label><input id="edit_paymethod" list="edit_paymethodList" value="${escH(rec.paymentMethod||'Cash')}">
