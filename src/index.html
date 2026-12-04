@@ -4304,6 +4304,10 @@ async function runKelolaImport(){
     +`\n\nData yang sudah masuk tidak bisa dibatalkan dengan satu tombol. Data yang pernah diimpor tidak dimasukkan dua kali; tanggalnya dibetulkan kalau di file berbeda.`,{ok:'Import'}))) return;
 
   const keluarGroups={}, masukRows=[], auditGroups={};
+  /* Dimasukkan dari yang terlama: daftar di aplikasi menampilkan yang terakhir masuk
+     di atas, jadi hasilnya urut terbaru seperti di Kelola. */
+  const waktu=r=>waktuImpor(r['Waktu Lokal']);
+  const turun=rows.length>1&&waktu(rows[0])>waktu(rows[rows.length-1]);
   rows.forEach(r=>{
     const type=jenis(r), tid=r['Transaction ID'];
     if(type==='Stok Keluar') (keluarGroups[tid]=keluarGroups[tid]||[]).push(r);
@@ -4328,7 +4332,7 @@ async function runKelolaImport(){
   const svcLama=new Map();
   services.filter(s=>s.branch===target&&!String(s.inv).startsWith('KL-')&&!s.phone&&s.status==='Selesai'&&(s.parts||[]).every(p=>!p.partId)).forEach(s=>{ const k=kunciSvcLama(s); (svcLama.get(k)||svcLama.set(k,[]).get(k)).push(s); });
 
-  for(const tid in keluarGroups){
+  for(const tid of Object.keys(keluarGroups).map((t,i)=>[t,i]).sort((a,b)=>waktu(keluarGroups[a[0]][0])-waktu(keluarGroups[b[0]][0])||(turun?b[1]-a[1]:a[1]-b[1])).map(x=>x[0])){
     const lines=keluarGroups[tid];
     const inv=tid&&tid!=='undefined'?'KL-'+tid:'INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
     /* Tanggal tak terbaca dulu diam-diam jadi hari ini; sekarang ditolak supaya laporan tidak menumpuk di hari impor. */
@@ -4384,15 +4388,16 @@ async function runKelolaImport(){
   const beliLama=new Map();
   purchases.filter(p=>p.branch===target&&!p.itemId&&!String(p.id).startsWith('kl-')).forEach(p=>{ const k=kunciBeliLama(p); (beliLama.get(k)||beliLama.set(k,[]).get(k)).push(p); });
   const urutTid={};
-  for(const r of masukRows){
+  const masukUrut=masukRows.map((r,i)=>{ const t=kode(r['Transaction ID']); urutTid[t]=(urutTid[t]||0)+1; return {r,i,n:urutTid[t]}; })
+    .sort((a,b)=>waktu(a.r)-waktu(b.r)||(turun?b.i-a.i:a.i-b.i));
+  for(const {r,n} of masukUrut){
     const tid=kode(r['Transaction ID']);
-    urutTid[tid]=(urutTid[tid]||0)+1;
     const date=tglImpor(r['Waktu Lokal']);
     if(!date){ tanpaTgl++; continue; }
     const cost=parseRupiah(r['Harga Modal']);
     const qty=Math.abs(+r['Stok Perubahan']||1);
     const np={
-      id:`kl-${kode(target)}-m-${tid}-${urutTid[tid]}`, branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
+      id:`kl-${kode(target)}-m-${tid}-${n}`, branch:target, date, itemId:'', itemName:String(r['Nama']||'').trim(),
       qty, cost, total:qty*cost, supplier:String(r['Nama Vendor']||'').trim(),
       paidAmount: qty*cost, paymentMethod: metodeDari(r)||'Cash'
     };
@@ -4407,7 +4412,7 @@ async function runKelolaImport(){
      servis dan pembelian impor. */
   const auditById=new Map(audits.map(a=>[a.id,a]));
   const angka=(r,f)=>{ const v=pickCol(r,f,KELOLA_COLS); return v===''||!Number.isFinite(Number(v))?null:Number(v); };
-  for(const tid in auditGroups){
+  for(const tid of Object.keys(auditGroups).map((t,i)=>[t,i]).sort((a,b)=>waktu(auditGroups[a[0]][0])-waktu(auditGroups[b[0]][0])||(turun?b[1]-a[1]:a[1]-b[1])).map(x=>x[0])){
     const lines=auditGroups[tid];
     const date=tglImpor(lines[0]['Waktu Lokal']);
     if(!date){ tanpaTgl+=lines.length; continue; }
@@ -4459,6 +4464,14 @@ function tglImpor(v){
   let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0];
   m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   return /\d{1,2}\s+[A-Za-z]{3}\w*\s+\d{4}/.test(t)?parseKelolaDate(t.replace(/(\d)\s+([A-Za-z])([A-Za-z]{2})\w*/,(x,d,a,b)=>`${d} ${a.toUpperCase()}${b.toLowerCase()}`)):'';
+}
+/* Tanggal + jam impor sebagai angka hari ala Excel, untuk mengurutkan. 0 = tidak terbaca. */
+function waktuImpor(v){
+  if(typeof v==='number') return v;
+  const d=tglImpor(v); if(!d) return 0;
+  const j=String(v).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
+  let h=j?+j[1]:0; if(j&&j[4]){ h=h%12+(/pm/i.test(j[4])?12:0); }
+  return Date.parse(d+'T00:00:00Z')/864e5+25569+(j?(h*3600+(+j[2])*60+(+j[3]||0))/86400:0);
 }
 function bacaTabel(file){
   return new Promise((ok,gagal)=>{
