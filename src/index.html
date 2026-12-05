@@ -4227,7 +4227,7 @@ async function importStockCSV(file){
   if(!file) return;
   if(demoTolakImpor()) return;
   const reset=()=>{ document.getElementById('importStockFile').value=''; };
-  if(!(await tanya('Import akan menambah barang baru ke cabang '+branchName(currentBranch)+'. Barang yang sudah ada (SKU atau nama sama) tidak ditambah dobel, hanya modal, harga jual, SKU, dan kategorinya yang dilengkapi. Jumlah stok barang yang sudah ada tidak diubah. Lanjutkan?',{ok:'Import'}))){ reset(); return; }
+  if(!(await tanya('Import akan menambah barang baru ke cabang '+branchName(currentBranch)+'. Barang yang sudah ada (SKU sama, atau nama sama bila tanpa SKU) tidak ditambah dobel, hanya modal, harga jual, SKU, dan kategorinya yang dilengkapi. Jumlah stok barang yang sudah ada tidak diubah. Lanjutkan?',{ok:'Import'}))){ reset(); return; }
   const run=async rows=>{
     let added=0, updated=0, skipped=0, failed=0;
     const mine=()=>stock.filter(x=>x.branch===currentBranch);
@@ -4239,7 +4239,9 @@ async function importStockCSV(file){
       const category=String(pickCol(row,'category')).trim();
       const cost=parseMoney(pickCol(row,'cost')), price=parseMoney(pickCol(row,'price'));
       const qtyRaw=pickCol(row,'qty'), minRaw=pickCol(row,'min');
-      const ex=mine().find(x=>(sku&&x.sku&&x.sku.toLowerCase()===sku.toLowerCase())||x.name.trim().toLowerCase()===name.toLowerCase());
+      // Kode menang atas nama: Kelola bisa punya dua barang bernama sama dengan kode berbeda.
+      const ex=(sku&&mine().find(x=>x.sku&&x.sku.toLowerCase()===sku.toLowerCase()))
+        ||mine().find(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&!(sku&&x.sku));
       if(ex){
         const next={...ex};
         if(cost>0) next.cost=cost;
