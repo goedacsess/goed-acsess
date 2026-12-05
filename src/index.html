@@ -27,7 +27,7 @@
        latar terang dan latar badge; versi latar tombol tetap memakai --orange/--purple */
     --orange-t:#86622c; --purple-t:#586888;
     --bg:var(--light); --text:var(--dark); --card-bg:var(--card);
-    --border:#ececea; --border-strong:#dde1df; --input-bg:#fff; --hover-bg:#F7F9F8; --stripe-bg:#FAFBFA;
+    --border:#ececea; --border-strong:#dde1df; --input-bg:#fff; --hover-bg:#F7F9F8; --row-hover:#EBF2EF; --stripe-bg:#FAFBFA;
     --shadow-xs:0 1px 2px rgba(20,30,26,.045);
     --shadow-sm:0 1px 3px rgba(20,30,26,.06), 0 1px 2px rgba(20,30,26,.04);
     --shadow-md:0 4px 10px rgba(20,30,26,.06), 0 2px 4px rgba(20,30,26,.05);
@@ -54,7 +54,7 @@
   }
   body.dark-mode{
     --bg:#12161a; --text:#e9edec; --card-bg:#1b2126; --gray:#95a09c;
-    --border:#262e33; --border-strong:#333d43; --input-bg:#20272c; --hover-bg:#212930; --stripe-bg:#191f24; --light:#12161a;
+    --border:#262e33; --border-strong:#333d43; --input-bg:#20272c; --hover-bg:#212930; --row-hover:#232c33; --stripe-bg:#191f24; --light:#12161a;
     --primary-light:#173026; --dark:#e9edec;
     --primary-t:#18b48c; --green-t:#18b48c; --red-t:#cf7d7d;
     --orange-t:#bc893e; --purple-t:#8694b1;
@@ -334,12 +334,13 @@
      di layar sempit biarkan mengecil dan membungkus seperti biasa */
   @media(min-width:901px){ .panel h2 > .flex-row{ flex-shrink:0; flex-wrap:nowrap; } }
 
-  table{ width:100%; border-collapse:collapse; font-size:14px; }
+  /* separate, bukan collapse: di tabel collapse border-radius sel diabaikan, sorotan baris jadi kotak siku. */
+  table{ width:100%; border-collapse:separate; border-spacing:0; font-size:14px; }
   th,td{ text-align:left; padding:14px 16px; border-bottom:1px solid var(--border); }
   th{ color:var(--text); font-weight:700; font-size:14px; white-space:nowrap; }
   /* angka stok dan badge statusnya satu kesatuan, jangan patah jadi dua baris */
   .qty-cell{ white-space:nowrap; }
-  tr:hover td{ background:var(--hover-bg); }
+  tr:hover td{ background:var(--row-hover); }
   thead tr:hover td, tr:hover th{ background:transparent; }
 
   .btn{ background:var(--primary); color:#fff; border:1px solid transparent; height:40px; padding:0 16px; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; transition:background .15s var(--ease),border-color .15s var(--ease),filter .15s var(--ease); display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
@@ -368,6 +369,11 @@
 
   .modal-bg{ display:none; position:fixed; inset:0; background:rgba(15,20,18,.45); z-index:620; align-items:center; justify-content:center; padding:20px; }
   .modal-bg.active{ display:flex; animation:fadeIn .15s var(--ease); }
+  /* Selama jendela terbuka halaman di belakangnya tidak ikut tergulir (terutama di HP):
+     gulir hanya di dalam jendela, dan tidak merambat ke halaman saat mentok. */
+  html:has(.modal-bg.active,.dlg-bg),html:has(.modal-bg.active,.dlg-bg) body{ overflow:hidden; }
+  .modal-bg,.dlg-bg{ overscroll-behavior:contain; touch-action:none; }
+  .modal-bg .modal,.dlg-bg .modal{ overscroll-behavior:contain; touch-action:pan-y; }
   @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
   .modal{ border-radius:12px; padding:24px; width:90%; max-width:600px; max-height:90vh; overflow-y:auto; box-shadow:var(--shadow-lg); }
   .modal h3{ margin-bottom:18px; font-size:18px; font-weight:700; }
@@ -382,6 +388,35 @@
   .badge{ padding:3px 8px; border-radius:6px; font-size:12px; font-weight:600; display:inline-block; border:1px solid rgba(0,0,0,.06); }
   .badge-low{background:#f5e6e4;color:var(--red-t);} .badge-ok{background:#e2ede9;color:var(--green-t);} .badge-mid{background:#f3e9d9;color:var(--orange-t);} .badge-info{background:#e7e9f5;color:var(--purple-t);}
   body.dark-mode .badge{ border-color:rgba(255,255,255,.08); }
+  /* Warna per metode bayar supaya Cash/Transfer/QRIS/Debit terbaca sekilas di daftar. */
+  .pm-cash{ --pm-bg:#e2ede9; --pm-fg:var(--green-t); }
+  .pm-transfer{ --pm-bg:#e7e9f5; --pm-fg:var(--purple-t); }
+  .pm-qris{ --pm-bg:#f3e9d9; --pm-fg:var(--orange-t); }
+  .pm-debit{ --pm-bg:#e4ebf1; --pm-fg:#3f5a73; }
+  .pm-lain{ --pm-bg:var(--hover-bg); --pm-fg:var(--gray); }
+  body.dark-mode .pm-cash{ --pm-bg:#173026; } body.dark-mode .pm-transfer{ --pm-bg:#242840; }
+  body.dark-mode .pm-qris{ --pm-bg:#33290f; } body.dark-mode .pm-debit{ --pm-bg:#1f2b36; --pm-fg:#9db7cf; }
+  .pm-badge{ background:var(--pm-bg); color:var(--pm-fg); white-space:nowrap; }
+  .pm-cell{ background:none; border:0; padding:0; cursor:pointer; display:inline-flex; flex-wrap:wrap; gap:4px; font:inherit; text-align:left; }
+  .pm-cell:focus-visible{ outline:2px solid var(--primary); outline-offset:3px; border-radius:6px; }
+  /* Pilihan metode: satu ketukan, tidak perlu mengetik. */
+  .pm-pick{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .pm-opt{ height:40px; padding:0 16px; border-radius:8px; border:1px solid var(--border-strong); background:var(--input-bg); color:var(--text); font:inherit; font-size:14px; font-weight:600; cursor:pointer; transition:background .15s var(--ease),border-color .15s var(--ease); }
+  .pm-opt:hover{ border-color:var(--pm-fg); }
+  .pm-opt.on{ background:var(--pm-bg); color:var(--pm-fg); border-color:var(--pm-fg); }
+  .pm-opt:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+  .pm-split-toggle{ display:flex; align-items:center; gap:8px; font-weight:500; margin-bottom:12px; cursor:pointer; }
+  .pm-split-toggle input{ width:18px; height:18px; margin:0; accent-color:var(--primary); }
+  .pm-split{ display:grid; grid-template-columns:1fr 1fr; gap:0 16px; padding:14px; border:1px solid var(--border-strong); border-radius:10px; margin-bottom:12px; }
+  .pm-split[hidden]{ display:none; }
+  .pm-split .pm-pick{ margin-bottom:6px; }
+  .pm-sisa{ font-size:12.5px; color:var(--gray); margin:0; }
+  .pm-sisa.red{ color:var(--red-t); }
+  @media(max-width:600px){ .pm-split{ grid-template-columns:1fr; } .pm-opt{ flex:1 1 calc(50% - 8px); min-height:44px; } }
+  .svc-meta{ color:var(--gray); font-size:12px; }
+  .face-cam-btns{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+  .face-enroll{ margin-top:16px; padding-top:16px; border-top:1px solid var(--border); }
+  .face-enroll p{ margin-top:8px; }
 
   .empty{ text-align:center; padding:48px 20px; color:var(--gray); font-size:13.5px; }
 
@@ -450,8 +485,10 @@
   }
   /* Sorotan baris ikut lengkung panel, bukan kotak siku yang menempel ke tepi. */
   @media(min-width:901px){
-    tbody tr:hover td:first-child{ border-top-left-radius:10px; border-bottom-left-radius:10px; }
-    tbody tr:hover td:last-child{ border-top-right-radius:10px; border-bottom-right-radius:10px; }
+    tbody tr:hover td:first-child{ border-top-left-radius:12px; border-bottom-left-radius:12px; }
+    tbody tr:hover td:last-child{ border-top-right-radius:12px; border-bottom-right-radius:12px; }
+    /* Tombol aksi tidak menempel ke ujung sorotan. */
+    tbody td:first-child{ padding-left:20px; } tbody td:last-child{ padding-right:20px; }
   }
   /* Jendela desktop sempit (mis. aplikasi tidak dimaksimalkan): tabel Kasir butuh
      ~885px, jadi kolom paling kanan terpotong dan tombol hapus hilang di balik gulir.
@@ -466,6 +503,11 @@
   @media(min-width:901px) and (max-width:1099px){
     #transaksiTable th,#transaksiTable td{ padding-left:8px; padding-right:8px; }
     #transaksiTable .row-actions{ grid-template-columns:auto; }
+  }
+  /* Sel tepi tetap punya jarak walau padding dirapatkan, supaya ikon tidak menempel ke sudut sorotan. */
+  @media(min-width:901px){
+    #transaksiTable tbody td:first-child,#piutangTable tbody td:first-child,#pembelianTable tbody td:first-child{ padding-left:16px; }
+    #transaksiTable tbody td:last-child,#piutangTable tbody td:last-child,#pembelianTable tbody td:last-child{ padding-right:16px; }
   }
   .sk-cat{ margin-top:4px; display:inline-block; }
   .sheet-btn{ display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 14px; margin-bottom:8px; background:var(--card-bg); color:var(--text); border:1px solid var(--border-strong); border-radius:8px; font-size:15px; font-weight:500; text-align:left; cursor:pointer; }
@@ -1452,6 +1494,7 @@
     <div class="pb-head">
       <div class="pb-field"><label for="pbVendor">Vendor</label><input id="pbVendor" list="pbVendorList" placeholder="Nama vendor (tidak wajib)" autocomplete="off" oninput="pbMetaChanged()"><datalist id="pbVendorList"></datalist></div>
       <div class="pb-field"><label for="pbDate">Tanggal</label><input id="pbDate" type="date" onchange="pbMetaChanged()"></div>
+      <div class="pb-field pb-time"><label for="pbTime">Jam</label><input id="pbTime" type="time" onchange="pbMetaChanged()"></div>
     </div>
     <div class="audit-layout">
       <section class="panel audit-pick" aria-labelledby="pbPickTitle">
@@ -1478,7 +1521,7 @@
         </div>
         <div class="form-grid">
           <div><label for="pbPayStatus">Status pembayaran ke vendor</label><select id="pbPayStatus" onchange="pbMetaChanged()"><option value="lunas">Sudah dibayar</option><option value="belum">Belum dibayar (utang)</option></select></div>
-          <div><label for="pbPayMethod">Metode pembayaran</label><input id="pbPayMethod" list="pbMethodList" placeholder="Cash / Transfer / QRIS" oninput="pbMetaChanged()"><datalist id="pbMethodList"></datalist></div>
+          <div><label>Metode pembayaran</label><div id="pbPayMethodBox"></div></div>
         </div>
         <div id="pbPayAmountWrap" class="hidden"><label for="pbPayAmount">Dibayar sekarang</label><input id="pbPayAmount" type="text" inputmode="numeric" placeholder="0" oninput="formatRupiahLive(this);pbMetaChanged()"></div>
         <div class="audit-buttons">
@@ -1666,9 +1709,17 @@
           <div style="padding:16px;background:var(--light);border-radius:12px;margin-bottom:12px;text-align:center;min-height:50px;display:flex;align-items:center;justify-content:center">
             <p style="font-size:15px" id="faceStatusText">Kamera dipakai untuk mencocokkan wajah saat absen masuk dan pulang.</p>
           </div>
-          <button class="btn" style="width:100%;margin-bottom:8px" onclick="startFaceCamera()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>Lanjutkan</button>
+          <div class="face-cam-btns">
+            <button class="btn" id="faceCamOn" onclick="startFaceCamera()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>Nyalakan Kamera</button>
+            <button class="btn btn-gray" id="faceCamOff" onclick="stopFaceCamera()" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M7 7H3a2 2 0 00-2 2v10a2 2 0 002 2h16"/><path d="M9.5 4h5l2 3h4a2 2 0 012 2v8.5"/></svg>Matikan Kamera</button>
+          </div>
           <button class="btn btn-green" style="width:100%;margin-bottom:8px" onclick="doFaceCheckIn()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Absen Sekarang</button>
-          <button class="btn btn-gray" style="width:100%" onclick="doFaceEnroll()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.9 3.6-7 8-7s8 3.1 8 7"/></svg>Daftarkan Wajah Saya</button>
+          <div class="face-enroll">
+            <label for="faceName">Nama yang didaftarkan</label>
+            <input id="faceName" list="faceNameList" autocomplete="off" placeholder="Nama teknisi"><datalist id="faceNameList"></datalist>
+            <button class="btn btn-gray" style="width:100%" onclick="doFaceEnroll()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.9 3.6-7 8-7s8 3.1 8 7"/></svg>Daftarkan Wajah</button>
+            <p class="audit-muted" id="faceEnrolledList"></p>
+          </div>
         </div>
       </div>
     </div>
@@ -1851,7 +1902,15 @@ function fromDbBranch(r){ return {id:r.id, name:r.name, addr:r.addr, phone:r.pho
 function toDbStockInfo(s){ const d=toDbStock(s); delete d.qty; return d; }
 function toDbStock(s){ return {id:s.id, branch_id:s.branch, name:s.name, sku:s.sku, category:s.category||null, qty:s.qty, min_qty:s.min, cost:s.cost, price:s.price}; }
 function fromDbStock(r){ return {id:r.id, branch:r.branch_id, name:r.name, sku:r.sku, category:r.category, qty:r.qty, min:r.min_qty, cost:r.cost, price:r.price}; }
-function toDbService(s){ return {id:s.id, branch_id:s.branch, inv:s.inv, service_date:s.date, cust:s.cust, phone:s.phone, device:s.device, issue:s.issue, parts:s.parts, part_name:s.partName, part_cost:s.partCost, part_price:s.partPrice, jasa:s.jasa, revenue:s.revenue, cogs:s.cogs, status:s.status, paid_amount:s.paidAmount, payment_method:s.paymentMethod}; }
+function toDbService(s){ return {id:s.id, branch_id:s.branch, inv:s.inv, service_date:s.date, cust:s.cust, phone:s.phone, device:s.device, issue:s.issue, parts:s.parts, part_name:s.partName, part_cost:s.partCost, part_price:s.partPrice, jasa:s.jasa, revenue:s.revenue, cogs:s.cogs, status:s.status, paid_amount:s.paidAmount, payment_method:s.paymentMethod, ...svcTambahan(s)}; }
+/* Kolom dari migrasi 4 hanya dikirim kalau diisi, supaya transaksi tetap tersimpan
+   di database yang belum dimigrasi selama fitur barunya tidak dipakai. */
+function svcTambahan(s){
+  const o={}; if(s.receivedBy) o.received_by=s.receivedBy; if(s.workedBy) o.worked_by=s.workedBy;
+  if(s.warranty) o.warranty=s.warranty; if(s.payments&&s.payments.length>1) o.payments=s.payments; if(s.at) o.created_at=s.at;
+  return o;
+}
+const bersihBayar=v=>Array.isArray(v)?v.filter(p=>p&&typeof p==='object').map(p=>({method:String(p.method??''),amount:Number(p.amount)||0})).filter(p=>p.method):null;
 // parts berupa JSON bebas dari server: paksa angka jadi angka, teks jadi teks.
 function bersihParts(v){
   const n=x=>Number.isFinite(Number(x))?Number(x):0;
@@ -1859,13 +1918,13 @@ function bersihParts(v){
     partId:String(p.partId??''), partName:String(p.partName??''), partCost:n(p.partCost), partPrice:n(p.partPrice), qty:Math.max(1,Math.round(n(p.qty)||1))
   }));
 }
-function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
-function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod}; }
+function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, receivedBy:r.received_by||'', workedBy:r.worked_by||'', warranty:r.warranty||'', payments:bersihBayar(r.payments)}; }
+function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod, ...(p.at?{created_at:p.at}:{})}; }
 function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
 function toDbActivity(a){ return {id:a.id, branch_id:a.branch, log_date:a.date, author:a.author, note:a.note}; }
 function fromDbActivity(r){ return {id:r.id, branch:r.branch_id, date:r.log_date, author:r.author, note:r.note}; }
-function toDbFaceEnroll(f){ return {id:f.id, user_id:f.userId, descriptor:f.descriptor}; }
-function fromDbFaceEnroll(r){ return {id:r.id, userId:r.user_id, descriptor:r.descriptor}; }
+function toDbFaceEnroll(f){ return {id:f.id, user_id:f.userId, descriptor:f.descriptor, ...(f.name?{name:f.name}:{})}; }
+function fromDbFaceEnroll(r){ return {id:r.id, userId:r.user_id, descriptor:r.descriptor, name:r.name||''}; }
 function toDbAttendance(a){ return {id:a.id, user_id:a.userId, user_name:a.userName, branch_id:a.branch, att_date:a.date, check_type:a.checkType, att_time:a.time}; }
 function fromDbAttendance(r){ return {id:r.id, userId:r.user_id, userName:r.user_name, branch:r.branch_id, date:r.att_date, checkType:r.check_type, time:r.att_time}; }
 function toDbExpense(e){ return {id:e.id, branch_id:e.branch, expense_date:e.date, category:e.cat, description:e.desc, amount:e.amount, payment_method:e.paymentMethod}; }
@@ -2138,26 +2197,97 @@ function paymentMethodOptions(){
   bExpenses().forEach(e=>{ if(e.paymentMethod) used.add(e.paymentMethod); });
   return [...used];
 }
+/* Empat metode yang dipakai toko: dipilih dengan satu ketukan, tidak diketik. */
+const METODE_BAYAR=['Cash','Transfer','QRIS','Debit'];
+const GARANSI_OPSI=['Tanpa garansi','7 hari','1 bulan','3 bulan','6 bulan','12 bulan'];
+// Kelas warna per metode; metode lain (data lama/impor) tetap abu-abu.
+const kelasMetode=m=>{ const k=labelMetode(m).toLowerCase(); return ['cash','transfer','qris','debit'].includes(k)?'pm-'+k:'pm-lain'; };
+function pilihMetodeHtml(nama,nilai,onpick=''){
+  const v=labelMetode(nilai), opsi=METODE_BAYAR.includes(v)?METODE_BAYAR:[...METODE_BAYAR,v];
+  return `<div class="pm-pick" role="radiogroup" aria-label="Metode pembayaran" data-name="${nama}">${opsi.map(m=>
+    `<button type="button" role="radio" class="pm-opt ${kelasMetode(m)}${m===v?' on':''}" aria-checked="${m===v}" data-m="${escH(m)}" onclick="pilihMetode(this);${onpick}">${escH(m)}</button>`).join('')}</div>`;
+}
+function pilihMetode(btn){ btn.parentNode.querySelectorAll('.pm-opt').forEach(b=>{ const on=b===btn; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }); }
+const metodeDipilih=nama=>{ const b=document.querySelector(`.pm-pick[data-name="${nama}"] .pm-opt.on`); return b?b.dataset.m:'Cash'; };
+/* Split payment disimpan di payments; transaksi biasa hanya punya paymentMethod. */
+const rincianBayar=t=>(t.payments&&t.payments.length>1)?t.payments:[{method:t.paymentMethod||'Cash',amount:t.paidAmount==null?t.revenue:t.paidAmount}];
+const badgeBayar=t=>rincianBayar(t).map(p=>`<span class="badge pm-badge ${kelasMetode(p.method)}">${escH(labelMetode(p.method))}${t.payments&&t.payments.length>1?' '+rpShort(p.amount):''}</span>`).join(' ');
+// Jumlah per metode untuk laporan: split dibagi sesuai porsinya.
+function bagiMetode(map,t,jumlah){
+  const ps=t.payments&&t.payments.length>1?t.payments:null;
+  if(!ps){ tambahMetode(map,t.paymentMethod,jumlah); return; }
+  const tot=ps.reduce((a,p)=>a+(p.amount||0),0)||1;
+  ps.forEach(p=>tambahMetode(map,p.method,Math.round(jumlah*(p.amount||0)/tot)));
+}
+const jamSekarang=()=>new Date().toTimeString().slice(0,5);
+// Tanggal + jam lokal dari form menjadi created_at (UTC), dipakai untuk jam dan urutan.
+const isoLokal=(tgl,jam)=>{ const d=new Date(`${tgl}T${jam||'00:00'}`); return isNaN(d)?new Date().toISOString():d.toISOString(); };
+const jamDari=r=>{ const d=r&&r.at?new Date(r.at):null; return d&&!isNaN(d)?d.toTimeString().slice(0,5):''; };
+// Urut terbaru: tanggal transaksi dulu, lalu jamnya.
+const urutTglJam=(a,b)=>String(b.date).localeCompare(String(a.date))||(Date.parse(b.at)||0)-(Date.parse(a.at)||0);
+/* Nama teknisi yang pernah dipakai di cabang ini + nama di absen wajah, jadi saran saat mengetik. */
+function namaTeknisi(){
+  const s=new Set();
+  bServices().forEach(t=>{ if(t.receivedBy) s.add(t.receivedBy); if(t.workedBy) s.add(t.workedBy); });
+  faceEnrollments.forEach(f=>{ if(f.name) s.add(f.name); });
+  return [...s].sort((a,b)=>a.localeCompare(b,'id'));
+}
+/* Blok metode bayar + split (dua metode). pmTotal = fungsi yang memberi jumlah yang dibayar sekarang. */
+let pmTotal=()=>0;
+function blokBayarHtml(t){
+  const ps=t&&t.payments&&t.payments.length>1?t.payments:null;
+  const m1=ps?ps[0].method:(t&&t.paymentMethod)||'Cash', m2=ps?ps[1].method:'QRIS';
+  return `<label>Metode Pembayaran</label>${pilihMetodeHtml('pm1',m1)}
+    <label class="pm-split-toggle"><input type="checkbox" id="pmSplit" ${ps?'checked':''} onchange="splitToggle()"> Bayar pakai dua metode (split)</label>
+    <div id="pmSplitWrap" class="pm-split"${ps?'':' hidden'}>
+      <div><label for="pmAmt1">Dibayar dengan metode pertama</label><input id="pmAmt1" type="text" inputmode="numeric" value="${ps?fmtNum(ps[0].amount):''}" placeholder="0" oninput="formatRupiahLive(this);splitHitung()"></div>
+      <div><label>Metode kedua</label>${pilihMetodeHtml('pm2',m2)}<p class="pm-sisa" id="pmSisa" aria-live="polite"></p></div>
+    </div>`;
+}
+function splitToggle(){ const on=document.getElementById('pmSplit').checked; document.getElementById('pmSplitWrap').hidden=!on; if(on) splitHitung(); }
+function splitHitung(){
+  const el=document.getElementById('pmSisa'); if(!el) return;
+  const sisa=pmTotal()-(valRp('pmAmt1')||0);
+  el.textContent=sisa>=0?`Sisa ${rp(sisa)} dibayar dengan metode kedua.`:`Melebihi total ${rp(-sisa)}.`;
+  el.classList.toggle('red',sisa<=0);
+}
+/* Baca blok bayar. Mengembalikan null (dan memberi tahu kasir) kalau split tidak masuk akal. */
+function bacaBayar(dibayar){
+  const m1=metodeDipilih('pm1');
+  if(!document.getElementById('pmSplit')?.checked) return {paymentMethod:m1, payments:null};
+  const a1=valRp('pmAmt1')||0, a2=dibayar-a1, m2=metodeDipilih('pm2');
+  if(a1<=0||a2<=0){ alert(`Isi jumlah metode pertama antara Rp 1 dan ${rp(Math.max(0,dibayar-1))}. Sisanya otomatis jadi metode kedua.`); return null; }
+  if(m1===m2){ alert('Metode pertama dan kedua sama. Pilih metode kedua yang berbeda, atau matikan split.'); return null; }
+  return {paymentMethod:m1+' + '+m2, payments:[{method:m1,amount:a1},{method:m2,amount:a2}]};
+}
 function openEditPaymentMethodModal(type,id){
   const src = type==='service'?services : type==='purchase'?purchases : expenses;
   const rec = src.find(x=>x.id===id);
   if(!rec) return;
   const label = type==='service'?`${escH(rec.inv)} • ${escH(rec.cust)}` : type==='purchase'?escH(rec.itemName) : escH(rec.desc||rec.cat);
+  // Split hanya untuk servis: pembelian & pengeluaran tercatat per baris dengan satu metode.
+  const bisaSplit=type==='service';
+  if(bisaSplit) pmTotal=()=>rec.paidAmount==null?rec.revenue:rec.paidAmount;
   showModal(`<h3>Ubah Metode Pembayaran</h3>
     <p style="color:var(--gray);font-size:14px;margin-bottom:12px">${label}</p>
-    <label>Metode Pembayaran</label><input id="edit_paymethod" list="edit_paymethodList" value="${escH(rec.paymentMethod||'Cash')}">
-    <datalist id="edit_paymethodList">${paymentMethodOptions().map(m=>`<option value="${escH(m)}">`).join('')}</datalist>
+    ${bisaSplit?blokBayarHtml(rec):`<label>Metode Pembayaran</label>${pilihMetodeHtml('pm1',rec.paymentMethod||'Cash')}`}
     <div class="flex-row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveEditPaymentMethod('${type}','${id}')">Simpan</button></div>`);
+  if(bisaSplit) splitHitung();
 }
 async function saveEditPaymentMethod(type,id){
-  const m=val('edit_paymethod')||'Cash';
   const table = type==='service'?'services' : type==='purchase'?'purchases' : 'expenses';
   const src = type==='service'?services : type==='purchase'?purchases : expenses;
   const rec = src.find(x=>x.id===id);
   if(!rec) return;
-  rec.paymentMethod=m;
+  const b=type==='service'?bacaBayar(pmTotal()):{paymentMethod:metodeDipilih('pm1'),payments:null};
+  if(!b) return;
+  const lama={paymentMethod:rec.paymentMethod,payments:rec.payments};
+  rec.paymentMethod=b.paymentMethod;
+  const ubah={payment_method:b.paymentMethod};
+  // Kolom payments baru ada setelah migrasi 4; jangan dikirim kalau tidak perlu.
+  if(type==='service'&&(b.payments||rec.payments)){ rec.payments=b.payments; ubah.payments=b.payments; }
   closeModal(); renderAll();
-  await dbCall(sb.from(table).update({payment_method:m}).eq('id',id), 'ubah metode pembayaran');
+  if(!await dbCall(sb.from(table).update(ubah).eq('id',id), 'ubah metode pembayaran')){ Object.assign(rec,lama); renderAll(); }
 }
 
 /* ============ BOOTSTRAP DATA DARI SUPABASE ============ */
@@ -3176,7 +3306,16 @@ function openServiceModal(){
       <div class="form-grid">
         <div><label>Device / iPhone</label><input id="s_device" placeholder="cth: iPhone 12 Pro"></div>
         <div><label>Jenis Kerusakan / Servis</label><input id="s_issue" placeholder="cth: Ganti LCD"></div>
-      </div></div>
+      </div>
+      <div class="form-grid">
+        <div><label for="s_date">Tanggal</label><input id="s_date" type="date" value="${todayStr()}"></div>
+        <div><label for="s_time">Jam</label><input id="s_time" type="time" value="${jamSekarang()}"></div>
+      </div>
+      <div class="form-grid">
+        <div><label for="s_recv">Teknisi Penerima</label><input id="s_recv" list="s_teknisiList" autocomplete="off" placeholder="Yang menerima device"></div>
+        <div><label for="s_work">Teknisi Pengerja</label><input id="s_work" list="s_teknisiList" autocomplete="off" placeholder="Yang mengerjakan"></div>
+      </div>
+      <datalist id="s_teknisiList">${namaTeknisi().map(n=>`<option value="${escH(n)}">`).join('')}</datalist></div>
       <div class="svc-f3"><div class="svc-sel-head"><span>Sparepart Digunakan</span><span class="audit-muted" id="svcSelCount"></span></div>
       <div id="svcSelList" class="svc-sel-list"></div></div>
       <div class="svc-f4"><div class="form-grid">
@@ -3184,18 +3323,21 @@ function openServiceModal(){
         <div><label>Status Awal</label><select id="s_status">${STATUSES.map(x=>`<option>${x}</option>`).join('')}</select></div>
       </div>
       <div class="form-grid">
-        <div><label>Status Pembayaran</label><select id="s_paystatus" onchange="document.getElementById('s_payamount_wrap').style.display=this.value==='belum'?'block':'none'"><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option></select></div>
-        <div id="s_payamount_wrap" style="display:none"><label>Dibayar Sekarang</label><input id="s_payamount" type="text" inputmode="numeric" value="0" oninput="formatRupiahLive(this)"></div>
+        <div><label for="s_warranty">Garansi Part</label><select id="s_warranty">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select></div>
+        <div><label>Status Pembayaran</label><select id="s_paystatus" onchange="document.getElementById('s_payamount_wrap').style.display=this.value==='belum'?'block':'none';splitHitung()"><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option></select></div>
       </div>
-      <label>Metode Pembayaran</label><input id="s_paymethod" list="s_paymethodList" placeholder="Cash / Transfer / QRIS / ..." value="Cash">
-      <datalist id="s_paymethodList">${paymentMethodOptions().map(m=>`<option value="${escH(m)}">`).join('')}</datalist>
+      <div id="s_payamount_wrap" style="display:none"><label>Dibayar Sekarang</label><input id="s_payamount" type="text" inputmode="numeric" value="0" oninput="formatRupiahLive(this);splitHitung()"></div>
+      ${blokBayarHtml(null)}
       <div class="svc-total" id="svcTotal"></div>
       <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveService()">Simpan</button></div></div>
     </section>
   </div>`);
   document.getElementById('modalContent').classList.add('modal-wide');
+  pmTotal=svcDibayar;
   svcPickRender(); svcSelRender();
 }
+function svcTotalNow(){ return svcParts.reduce((t,p)=>t+p.price*p.qty,0)+(valRp('s_jasa')||0); }
+function svcDibayar(){ const t=svcTotalNow(); return val('s_paystatus')==='belum'?Math.min(valRp('s_payamount')||0,t):t; }
 function svcPickRender(){
   const box=document.getElementById('svcPickList'); if(!box) return;
   const q=svcQ.trim().toLowerCase();
@@ -3240,6 +3382,7 @@ function svcTotals(){
   const el=document.getElementById('svcTotal'); if(!el) return;
   const part=svcParts.reduce((t,p)=>t+p.price*p.qty,0), jasa=valRp('s_jasa')||0;
   el.innerHTML=`<span>Sparepart ${rp(part)}</span><span>Jasa ${rp(jasa)}</span><b>Total ${rp(part+jasa)}</b>`;
+  splitHitung();
 }
 
 async function saveService(){
@@ -3257,6 +3400,8 @@ async function saveService(){
     pendingQty.set(partId,alreadyRequested+qty);
     rowsToApply.push({s,partId,partPrice,qty});
   }
+  const tgl=val('s_date')||todayStr(), jam=val('s_time')||jamSekarang();
+  const bayar=bacaBayar(svcDibayar()); if(!bayar) return;
   // Sebelum stok dipotong: kalau ditolak sesudahnya, stok berkurang tanpa transaksi.
   if(demoTolakTambah()) return;
   for(const {s,partId,partPrice,qty} of rowsToApply){
@@ -3272,7 +3417,7 @@ async function saveService(){
   const payStatus=val('s_paystatus');
   const paidAmount = payStatus==='belum' ? Math.min(valRp('s_payamount')||0, revenue) : revenue;
   const ns={
-    id:gid(),branch:currentBranch,inv,date:todayStr(),
+    id:gid(),branch:currentBranch,inv,date:tgl,at:isoLokal(tgl,jam),
     cust:val('s_cust')||'Umum',phone:val('s_phone'),device:val('s_device'),issue:val('s_issue'),
     parts:partItems,
     partName:partNames.join(', '),
@@ -3280,7 +3425,9 @@ async function saveService(){
     jasa,revenue,cogs:totalPartCost,
     status:val('s_status'),
     paidAmount,
-    paymentMethod:val('s_paymethod')||'Cash'
+    paymentMethod:bayar.paymentMethod, payments:bayar.payments,
+    receivedBy:val('s_recv').trim(), workedBy:val('s_work').trim(),
+    warranty:val('s_warranty')==='Tanpa garansi'?'':val('s_warranty')
   };
   services.unshift(ns);
   closeModal(); renderAll();
@@ -3344,18 +3491,19 @@ function renderTransaksi(q=''){
   const fs=document.getElementById('filterStatus')?document.getElementById('filterStatus').value:'';
   let list=bServices().filter(s=>(s.cust+s.device+s.issue+s.inv).toLowerCase().includes((q||'').toLowerCase()));
   if(fs) list=list.filter(s=>s.status===fs);
+  list.sort(urutTglJam);
   if(!list.length){
     const disaring=q||fs;
     document.getElementById('transaksiTable').innerHTML=`<div class="empty">${disaring?'Tidak ada transaksi yang cocok dengan pencarian atau status ini. Kosongkan filter untuk melihat semua.':'Belum ada transaksi servis di cabang ini. Buat lewat tombol Transaksi Baru di atas.'}</div>`;
     return;
   }
   let rows=list.map(t=>`<tr>
-    <td class="td-head" data-l=""><b>${escH(t.inv)}</b><br><span style="color:var(--gray);font-size:12px">${t.date}</span></td>
+    <td class="td-head" data-l=""><b>${escH(t.inv)}</b><br><span style="color:var(--gray);font-size:12px">${t.date}${jamDari(t)?' · '+jamDari(t):''}</span></td>
     <td data-l="Customer"><span><b>${escH(t.cust)}</b><br><span style="color:var(--gray);font-size:12px">${escH(t.device)}</span></span></td>
-    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span></span></td>
+    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}</span></td>
     <td data-l="Total">${rp(t.revenue)}</td>
     <td data-l="Profit">${showProfit?`<b class="green">${rp(t.revenue-t.cogs)}</b>`:'<span style="color:var(--gray)">-</span>'}</td>
-    <td data-l="Metode"><span class="badge badge-mid" style="cursor:pointer" title="Klik untuk ubah" onclick="openEditPaymentMethodModal('service','${t.id}')">${escH(t.paymentMethod||'Cash')}</span></td>
+    <td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('service','${t.id}')">${badgeBayar(t)}</button></td>
     <td data-l="Status"><button class="st-pill ${stClass[t.status]||'st-antri'}" onclick="changeStatus('${t.id}')">${escH(t.status||'Antri')}</button></td>
     <td class="td-act"><div class="row-actions">
       <button class="btn btn-sm btn-icon btn-purple" title="Cetak Nota" onclick="printNota('${t.id}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21V3z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg></button>
@@ -3383,7 +3531,11 @@ function notaData(t){
   if(t.phone) info.push(['No.HP',t.phone]);
   info.push(['Device',t.device||'-']);
   const paid=t.paidAmount==null?t.revenue:t.paidAmount;
+  if(t.workedBy) info.push(['Teknisi',t.workedBy]);
   const bawah=[['Status',t.status||'-']];
+  if(t.warranty) bawah.push(['Garansi part',t.warranty]);
+  if(t.payments&&t.payments.length>1) t.payments.forEach(x=>bawah.push([labelMetode(x.method),rp(x.amount)]));
+  else bawah.push(['Pembayaran',labelMetode(t.paymentMethod)]);
   if((t.revenue||0)-paid>0) bawah.unshift(['Dibayar',rp(paid)],['Sisa',rp(t.revenue-paid)]);
   return {toko:b.name||APP_NAME, alamat:b.addr||'', telp:b.phone?'Telp: '+b.phone:'', info, items:items.filter(i=>i[0]), total:t.revenue||0, bawah,
     penutup:['Terima kasih atas kepercayaan Anda.','Garansi servis berlaku sesuai ketentuan.']};
@@ -3479,7 +3631,7 @@ function notaCetakStruk(id){
 function printNota(id){
   if(isNativeApp()) return openNotaHP(id);
   const t=services.find(x=>x.id===id);
-  const b=branches.find(x=>x.id===t.branch)||{};
+  const b=branches.find(x=>x.id===t.branch)||{}, nd=notaData(t);
   const w=window.open('','','width=380,height=600');
   if(!w){ alert('Jendela cetak diblokir. Izinkan pop-up, lalu coba lagi.'); return; }
   let partLines='';
@@ -3505,12 +3657,7 @@ function printNota(id){
     <div class="small">${escH(b.addr||'')}<br>${escH(b.phone?'Telp: '+b.phone:'')}</div></div>
     <div class="line"></div>
     <table>
-      <tr><td class="lbl">No</td><td class="r">${escH(t.inv)}</td></tr>
-      <tr><td class="lbl">Tanggal</td><td class="r">${t.date}</td></tr>
-      <tr><td class="lbl">Kasir</td><td class="r">${escH(currentUser.name)}</td></tr>
-      <tr><td class="lbl">Customer</td><td class="r">${escH(t.cust)}</td></tr>
-      ${t.phone?`<tr><td class="lbl">No.HP</td><td class="r">${escH(t.phone)}</td></tr>`:''}
-      <tr><td class="lbl">Device</td><td class="r">${escH(t.device||'-')}</td></tr>
+      ${nd.info.map(([k,v])=>`<tr><td class="lbl">${escH(k)}</td><td class="r">${escH(v)}</td></tr>`).join('')}
     </table>
     <div class="line"></div>
     <table>
@@ -3520,7 +3667,7 @@ function printNota(id){
     <div class="line"></div>
     <table>
       <tr><td><b>TOTAL</b></td><td class="r"><b>${rp(t.revenue)}</b></td></tr>
-      <tr><td class="lbl">Status</td><td class="r">${escH(t.status)}</td></tr>
+      ${nd.bawah.map(([k,v])=>`<tr><td class="lbl">${escH(k)}</td><td class="r">${escH(v)}</td></tr>`).join('')}
     </table>
     <div class="line"></div>
     <div class="c small">Terima kasih atas kepercayaan Anda.<br>Garansi servis berlaku sesuai ketentuan.<br><br>** ${new Date().toLocaleString('id-ID')} **</div>
@@ -3928,10 +4075,10 @@ function pbRender(){
   cs.innerHTML='<option value="">Semua Kategori</option>'+cats.map(c=>`<option value="${escH(c)}">${escH(c)}</option>`).join('');
   cs.value=cats.includes(cur)?cur:'';
   document.getElementById('pbVendorList').innerHTML=[...new Set(bPurchases().map(p=>p.supplier).filter(Boolean))].map(v=>`<option value="${escH(v)}">`).join('');
-  document.getElementById('pbMethodList').innerHTML=paymentMethodOptions().map(m=>`<option value="${escH(m)}">`).join('');
+  document.getElementById('pbPayMethodBox').innerHTML=pilihMetodeHtml('pb',pbState.method,'pbMetaChanged()');
   const set=(id,v)=>{ const e=document.getElementById(id); if(e&&e.value!==String(v)) e.value=v; };
   set('pbVendor',pbState.vendor); set('pbDate',pbState.date); set('pbPayStatus',pbState.payStatus);
-  set('pbPayAmount',pbState.payAmount?fmtNum(pbState.payAmount):''); set('pbPayMethod',pbState.method);
+  set('pbPayAmount',pbState.payAmount?fmtNum(pbState.payAmount):''); set('pbTime',pbState.time||jamSekarang());
   document.getElementById('pbPayAmountWrap').classList.toggle('hidden',pbState.payStatus!=='belum');
   pbRenderPick(); pbRenderWork();
 }
@@ -3997,7 +4144,8 @@ function pbMetaChanged(){
   pbState.date=document.getElementById('pbDate').value||todayStr();
   pbState.payStatus=document.getElementById('pbPayStatus').value;
   pbState.payAmount=pbNum(document.getElementById('pbPayAmount').value);
-  pbState.method=document.getElementById('pbPayMethod').value;
+  pbState.method=metodeDipilih('pb');
+  pbState.time=document.getElementById('pbTime').value;
   document.getElementById('pbPayAmountWrap').classList.toggle('hidden',pbState.payStatus!=='belum');
   pbPersist(); pbUpdateFoot();
 }
@@ -4030,6 +4178,8 @@ async function savePurchases(){
   const t=pbTotals();
   let remaining=pbState.payStatus==='belum'?Math.min(pbState.payAmount||0,t.total):t.total;
   const date=pbState.date||todayStr(), supplier=pbState.vendor.trim(), method=pbState.method||'Cash';
+  // Semua barang dalam satu simpan memakai jam yang sama: di Riwayat jadi satu kelompok Stok Masuk.
+  const at=isoLokal(date,pbState.time||jamSekarang());
   const jobs=items.map(it=>{
     const total=it.qty*it.cost, paidAmount=Math.min(total,remaining); remaining-=paidAmount;
     let stockRec, isNew=false, restore;
@@ -4042,7 +4192,7 @@ async function savePurchases(){
       stockRec.qty+=it.qty; stockRec.cost=it.cost;
       restore=()=>{ stockRec.qty=qLama; stockRec.cost=cLama; };
     }
-    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:it.cost,total,supplier,paidAmount,paymentMethod:method};
+    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:it.cost,total,supplier,paidAmount,paymentMethod:method,at};
     purchases.unshift(np);
     return {it,stockRec,isNew,restore,np};
   });
@@ -4059,7 +4209,7 @@ async function savePurchases(){
     }
   }
   pbState.items=failed;
-  if(!failed.length){ pbState={...pbState,vendor:'',payStatus:'lunas',payAmount:0,savedAt:null}; }
+  if(!failed.length){ pbState={...pbState,vendor:'',time:'',payStatus:'lunas',payAmount:0,savedAt:null}; }
   pbPersist(); renderAll(); pbRender();
   if(failed.length) alert(`${failed.length} BARANG TIDAK TERSIMPAN:\n\n${failed.map(i=>'- '+pbNameOf(i)).join('\n')}\n\nKoneksi ke server bermasalah, jadi catatan barang itu dibatalkan dan stoknya dikembalikan. Barang lain sudah tersimpan. Periksa koneksi lalu simpan lagi; barang yang gagal masih ada di daftar.`);
 }
@@ -4070,11 +4220,34 @@ async function delPurchase(id){
     await dbCall(sb.from('purchases').delete().eq('id',id), 'hapus pembelian');
   }
 }
+/* Aksi untuk satu kelompok Stok Masuk di Riwayat (beberapa baris pembelian). */
+function openMetodeBeliGrup(ids){
+  const ps=ids.split(',').map(id=>purchases.find(x=>x.id===id)).filter(Boolean); if(!ps.length) return;
+  showModal(`<h3>Ubah Metode Pembayaran</h3>
+    <p style="color:var(--gray);font-size:14px;margin-bottom:12px">Stok Masuk ${ps.length} barang${ps[0].supplier?' dari '+escH(ps[0].supplier):''}</p>
+    <label>Metode Pembayaran</label>${pilihMetodeHtml('pm1',ps[0].paymentMethod||'Cash')}
+    <div class="flex-row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="saveMetodeBeliGrup('${ids}')">Simpan</button></div>`);
+}
+async function saveMetodeBeliGrup(ids){
+  const m=metodeDipilih('pm1'), list=ids.split(',');
+  const ps=list.map(id=>purchases.find(x=>x.id===id)).filter(Boolean), lama=ps.map(x=>x.paymentMethod);
+  ps.forEach(x=>{ x.paymentMethod=m; });
+  closeModal(); renderAll();
+  if(!await dbCall(sb.from('purchases').update({payment_method:m}).in('id',list), 'ubah metode pembayaran')){ ps.forEach((x,i)=>{ x.paymentMethod=lama[i]; }); renderAll(); }
+}
+async function delPurchaseGrup(ids){
+  const list=ids.split(',');
+  if(!(await tanya(`Hapus catatan Stok Masuk ini (${list.length} barang)?`,{ok:'Hapus',bahaya:true}))) return;
+  const simpan=purchases;
+  purchases=purchases.filter(x=>!list.includes(x.id));
+  riwAfterAction(); renderAll();
+  if(!await dbCall(sb.from('purchases').delete().in('id',list), 'hapus pembelian')){ purchases=simpan; renderAll(); }
+}
 function renderPembelian(){ pbRender(); pbRenderHistory(); }
 function pbRenderHistory(){
-  const list=bPurchases();
+  const list=bPurchases().slice().sort(urutTglJam);
   if(!list.length){ document.getElementById('pembelianTable').innerHTML='<div class="empty">Belum ada pembelian stok di cabang ini. Pilih barang di panel atas, lalu simpan.</div>'; return; }
-  let tot=0; let rows=list.map(p=>{tot+=p.total; return `<tr><td class="td-head" data-l=""><b>${escH(p.itemName)}</b><br><span style="color:var(--gray);font-size:12px">${p.date}</span></td><td data-l="Tanggal" class="hide-m">${p.date}</td><td data-l="Qty">${p.qty}</td><td data-l="Modal/unit">${rp(p.cost)}</td><td data-l="Total">${rp(p.total)}</td><td data-l="Supplier">${escH(p.supplier||'-')}</td><td data-l="Metode"><span class="badge badge-mid" style="cursor:pointer" title="Klik untuk ubah" onclick="openEditPaymentMethodModal('purchase','${p.id}')">${escH(p.paymentMethod||'Cash')}</span></td><td class="td-act"><button class="btn btn-sm btn-red" onclick="delPurchase('${p.id}')">Hapus</button></td></tr>`;}).join('');
+  let tot=0; let rows=list.map(p=>{tot+=p.total; return `<tr><td class="td-head" data-l=""><b>${escH(p.itemName)}</b><br><span style="color:var(--gray);font-size:12px">${p.date}${jamDari(p)?' · '+jamDari(p):''}</span></td><td data-l="Tanggal" class="hide-m">${p.date}${jamDari(p)?' '+jamDari(p):''}</td><td data-l="Qty">${p.qty}</td><td data-l="Modal/unit">${rp(p.cost)}</td><td data-l="Total">${rp(p.total)}</td><td data-l="Supplier">${escH(p.supplier||'-')}</td><td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('purchase','${p.id}')"><span class="badge pm-badge ${kelasMetode(p.paymentMethod)}">${escH(labelMetode(p.paymentMethod))}</span></button></td><td class="td-act"><button class="btn btn-sm btn-red" onclick="delPurchase('${p.id}')">Hapus</button></td></tr>`;}).join('');
   document.getElementById('pembelianTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Item</th><th class="hide-m">Tanggal</th><th>Qty</th><th>Modal/unit</th><th>Total</th><th>Supplier</th><th>Metode</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="stok-total"><td colspan="4">TOTAL PEMBELIAN</td><td colspan="4">${rp(tot)}</td></tr></tfoot></table>`;
 }
 
@@ -4669,7 +4842,7 @@ function calcStats(start,end){
 function calcPaymentBreakdown(start,end){
   const sv=bServices().filter(s=>s.date>=start && s.date<=end);
   const byMethod={};
-  sv.forEach(s=>{ const m=s.paymentMethod||'Cash'; byMethod[m]=(byMethod[m]||0)+s.revenue; });
+  sv.forEach(s=>{ const ps=s.payments&&s.payments.length>1?s.payments:[{method:s.paymentMethod||'Cash',amount:1}]; const tot=ps.reduce((a,p)=>a+(p.amount||0),0)||1; ps.forEach(p=>{ byMethod[p.method]=(byMethod[p.method]||0)+Math.round(s.revenue*(p.amount||0)/tot); }); });
   return byMethod;
 }
 function getTimeSeries(sv,ex){
@@ -4985,16 +5158,20 @@ function openEditDateModal(id){
   const t=services.find(x=>x.id===id);
   showModal(`<h3>Ubah Tanggal Transaksi</h3>
     <p style="color:var(--gray);margin-bottom:12px">${escH(t.inv)} • ${escH(t.cust)}</p>
-    <label>Tanggal Baru</label><input type="date" id="ed_date" value="${t.date}">
+    <div class="form-grid"><div><label for="ed_date">Tanggal</label><input type="date" id="ed_date" value="${t.date}"></div>
+    <div><label for="ed_time">Jam</label><input type="time" id="ed_time" value="${jamDari(t)}"></div></div>
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn" onclick="saveEditDate('${id}')">Simpan</button></div>`);
 }
 async function saveEditDate(id){
   const newDate=val('ed_date');
   if(!newDate){alert('Pilih tanggal');return;}
   const t=services.find(x=>x.id===id);
+  const lama={date:t.date,at:t.at}, jam=val('ed_time');
+  const ubah={service_date:newDate};
   t.date=newDate;
+  if(jam){ t.at=isoLokal(newDate,jam); ubah.created_at=t.at; }
   closeModal(); renderAll();
-  await dbCall(sb.from('services').update({service_date:newDate}).eq('id',id), 'ubah tanggal transaksi');
+  if(!await dbCall(sb.from('services').update(ubah).eq('id',id), 'ubah tanggal transaksi')){ Object.assign(t,lama); renderAll(); }
 }
 
 /* ============ UTANG PIUTANG ============ */
@@ -5125,7 +5302,7 @@ function calcArusKas(start,end){
   const pu=bPurchases().filter(p=>p.date>=start && p.date<=end);
   const ex=bExpenses().filter(e=>e.date>=start && e.date<=end);
   const kasMasuk=sv.reduce((a,s)=>a+(s.paidAmount||0),0);
-  const metode={}; sv.forEach(s=>tambahMetode(metode,s.paymentMethod,s.paidAmount||0));
+  const metode={}; sv.forEach(s=>bagiMetode(metode,s,s.paidAmount||0));
   const kasKeluarBeban=ex.reduce((a,e)=>a+e.amount,0);
   const kasKeluarPembelian=pu.reduce((a,p)=>a+(p.paidAmount||0),0);
   const kasKeluar=kasKeluarBeban+kasKeluarPembelian;
@@ -5324,7 +5501,7 @@ function lapBuckets(start,end,group){
   const keyOf=d=>group==='bulan'?String(d).slice(0,7):d;
   const map=new Map(lapEnumerate(start,end,group).map(k=>[k,{key:k,penjualan:0,masuk:0,beli:0,keluar:0,kotor:0,metode:{},metodeJual:{}}]));
   const inRange=d=>d>=start&&d<=end;
-  bServices().forEach(s=>{ const b=inRange(s.date)&&map.get(keyOf(s.date)); if(b){ b.penjualan+=s.revenue||0; b.masuk+=s.paidAmount||0; tambahMetode(b.metode,s.paymentMethod,s.paidAmount||0); tambahMetode(b.metodeJual,s.paymentMethod,s.revenue||0); b.kotor+=(s.revenue||0)-(s.cogs||0); } });
+  bServices().forEach(s=>{ const b=inRange(s.date)&&map.get(keyOf(s.date)); if(b){ b.penjualan+=s.revenue||0; b.masuk+=s.paidAmount||0; bagiMetode(b.metode,s,s.paidAmount||0); bagiMetode(b.metodeJual,s,s.revenue||0); b.kotor+=(s.revenue||0)-(s.cogs||0); } });
   bPurchases().forEach(p=>{ const b=inRange(p.date)&&map.get(keyOf(p.date)); if(b) b.beli+=p.total||0; });
   bExpenses().forEach(x=>{ const b=inRange(x.date)&&map.get(keyOf(x.date)); if(b) b.keluar+=x.amount||0; });
   return [...map.values()].map(b=>({...b,profit:b.kotor-b.keluar}));
@@ -5481,27 +5658,55 @@ async function startFaceCamera(){
     faceStream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240}});
     document.getElementById('faceVideo').srcObject=faceStream;
     document.getElementById('faceStatusText').textContent='Kamera aktif. Arahkan wajah ke kamera.';
+    faceCamButtons();
   }catch(err){
     alert('Tidak bisa akses kamera: '+err.message+'\n\nDi macOS, pastikan aplikasi diizinkan akses kamera di System Settings > Privacy & Security > Camera.');
   }
 }
+function stopFaceCamera(){
+  if(faceStream) faceStream.getTracks().forEach(t=>t.stop());
+  faceStream=null;
+  const v=document.getElementById('faceVideo'); if(v) v.srcObject=null;
+  const st=document.getElementById('faceStatusText'); if(st) st.textContent='Kamera mati. Nyalakan lagi untuk absen atau mendaftarkan wajah.';
+  faceCamButtons();
+}
+function faceCamButtons(){
+  const on=document.getElementById('faceCamOn'), off=document.getElementById('faceCamOff');
+  if(on) on.disabled=!!faceStream; if(off) off.disabled=!faceStream;
+}
+/* Satu akun kasir bisa punya beberapa wajah, masing-masing atas nama teknisi. */
+function renderFaceNames(){
+  const mine=faceEnrollments.filter(f=>f.userId===currentUser.id).map(f=>f.name||currentUser.name);
+  const dl=document.getElementById('faceNameList'); if(dl) dl.innerHTML=[...new Set([currentUser.name,...namaTeknisi()])].map(n=>`<option value="${escH(n)}">`).join('');
+  const inp=document.getElementById('faceName'); if(inp&&!inp.value) inp.value=currentUser.name;
+  const el=document.getElementById('faceEnrolledList'); if(el) el.textContent=mine.length?'Terdaftar di akun ini: '+mine.join(', '):'Belum ada wajah terdaftar di akun ini.';
+}
 async function doFaceEnroll(){
   if(!faceModelsLoaded){ alert('Model pengenalan wajah belum siap, tunggu sebentar lalu coba lagi.'); return; }
-  if(!faceStream){ alert('Ketuk Lanjutkan dulu untuk membuka kamera.'); return; }
+  if(!faceStream){ alert('Ketuk Nyalakan Kamera dulu.'); return; }
   document.getElementById('faceStatusText').textContent='Mendeteksi wajah...';
   const video=document.getElementById('faceVideo');
   const detection=await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
   if(!detection){ document.getElementById('faceStatusText').innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M12 2 1 21h22z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg>Wajah tidak terdeteksi. Pastikan wajah terlihat jelas &amp; pencahayaan cukup.'; return; }
   const descriptor=Array.from(detection.descriptor);
-  const existing=faceEnrollments.find(f=>f.userId===currentUser.id);
-  const record={id:existing?existing.id:gid(), userId:currentUser.id, descriptor};
+  const nama=(val('faceName')||'').trim()||currentUser.name;
+  // Nama akun sendiri disimpan tanpa kolom name, sama seperti data wajah lama.
+  const simpanNama=nama===currentUser.name?'':nama;
+  const existing=faceEnrollments.find(f=>f.userId===currentUser.id&&(f.name||'')===simpanNama);
+  const record={id:existing?existing.id:gid(), userId:currentUser.id, descriptor, name:simpanNama};
   if(existing) Object.assign(existing,record); else faceEnrollments.push(record);
-  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Wajah berhasil didaftarkan untuk <b>${escH(currentUser.name)}</b>`;
-  await dbCall(sb.from('face_enrollments').upsert(toDbFaceEnroll(record)), 'daftar wajah');
+  const ok=await dbCall(sb.from('face_enrollments').upsert(toDbFaceEnroll(record)), 'daftar wajah', true);
+  if(!ok){
+    if(!existing) faceEnrollments=faceEnrollments.filter(f=>f!==record);
+    document.getElementById('faceStatusText').textContent=simpanNama?'Wajah gagal disimpan. Kalau ini nama teknisi tambahan, owner perlu menjalankan migrasi 4 di Supabase dulu.':'Wajah gagal disimpan. Periksa koneksi lalu coba lagi.';
+    return;
+  }
+  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Wajah berhasil didaftarkan untuk <b>${escH(nama)}</b>`;
+  renderFaceNames();
 }
 async function doFaceCheckIn(){
   if(!faceModelsLoaded){ alert('Model pengenalan wajah belum siap, tunggu sebentar lalu coba lagi.'); return; }
-  if(!faceStream){ alert('Ketuk Lanjutkan dulu untuk membuka kamera.'); return; }
+  if(!faceStream){ alert('Ketuk Nyalakan Kamera dulu.'); return; }
   if(!faceEnrollments.length){ alert('Belum ada wajah terdaftar. Daftarkan wajah dulu sebelum absen.'); return; }
   document.getElementById('faceStatusText').textContent='Mendeteksi wajah...';
   const video=document.getElementById('faceVideo');
@@ -5519,21 +5724,22 @@ async function doFaceCheckIn(){
   }
   const matchedUser=users.find(u=>u.id===bestMatch.userId);
   if(!matchedUser){ document.getElementById('faceStatusText').textContent='User tidak ditemukan.'; return; }
-  await logAttendance(matchedUser);
+  await logAttendance(matchedUser, bestMatch.name||matchedUser.name);
 }
-async function logAttendance(user){
+async function logAttendance(user, nama=user.name){
   const today=todayStr();
-  const todayLogs=attendanceLog.filter(a=>a.userId===user.id && a.date===today);
+  // Satu akun bisa dipakai beberapa teknisi: masuk/pulang dihitung per nama.
+  const todayLogs=attendanceLog.filter(a=>a.userId===user.id && (a.userName||'')===nama && a.date===today);
   const hasIn=todayLogs.some(a=>a.checkType==='masuk');
   const hasOut=todayLogs.some(a=>a.checkType==='pulang');
   let checkType;
   if(!hasIn) checkType='masuk';
   else if(!hasOut) checkType='pulang';
-  else { document.getElementById('faceStatusText').innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="11"/><line x1="12" y1="8" x2="12" y2="8.01"/></svg><b>${escH(user.name)}</b> sudah absen masuk &amp; pulang hari ini.`; return; }
+  else { document.getElementById('faceStatusText').innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-2px;margin-right:4px"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="11"/><line x1="12" y1="8" x2="12" y2="8.01"/></svg><b>${escH(nama)}</b> sudah absen masuk &amp; pulang hari ini.`; return; }
   const time=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-  const na={id:gid(), userId:user.id, userName:user.name, branch:currentBranch, date:today, checkType, time};
+  const na={id:gid(), userId:user.id, userName:nama, branch:currentBranch, date:today, checkType, time};
   attendanceLog.unshift(na);
-  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg><b>${escH(user.name)}</b> berhasil absen <b>${checkType}</b> jam ${time}`;
+  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg><b>${escH(nama)}</b> berhasil absen <b>${checkType}</b> jam ${time}`;
   renderAttendanceTable();
   await dbCall(sb.from('attendance_log').insert(toDbAttendance(na)), 'catat absensi');
 }
@@ -5543,7 +5749,7 @@ function renderAttendanceTable(){
   document.getElementById('attendanceTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Nama</th><th>Tanggal</th><th>Jenis</th><th>Jam</th></tr></thead><tbody>`+
     list.map(a=>`<tr><td class="td-head" data-l=""><b>${escH(a.userName)}</b></td><td data-l="Tanggal">${a.date}</td><td data-l="Jenis"><span class="badge ${a.checkType==='masuk'?'badge-ok':'badge-mid'}">${a.checkType==='masuk'?'Masuk':'Pulang'}</span></td><td data-l="Jam">${a.time}</td></tr>`).join('')+`</tbody></table>`;
 }
-function renderAbsensi(){ renderAttendanceTable(); }
+function renderAbsensi(){ renderAttendanceTable(); renderFaceNames(); faceCamButtons(); }
 
 /* ============ RIWAYAT TRANSAKSI (gabungan) ============ */
 /* Satu entri per dokumen transaksi (servis, pembelian, audit), bukan per baris barang.
@@ -5569,10 +5775,19 @@ function riwBuild(){
       count:parts.length,qty:parts.reduce((a,p)=>a+(p.qty||1),0),total:t.revenue||0,rec:t,parts,ref:t.inv||'',
       hay:[t.inv,t.cust,t.phone,t.device,t.issue,...parts.map(p=>p.partName)]});
   });
-  if(owner||canAccess('pembelian')) bPurchases().forEach(p=>{
-    ev.push({key:'m:'+p.id,id:p.id,type:'masuk',date:p.date,pay:riwPayKind(p.total,p.paidAmount),method:p.paymentMethod||'',buyer:'',vendor:p.supplier||'',
-      count:1,qty:p.qty||0,total:p.total||0,rec:p,ref:p.itemName||'',hay:[p.itemName,p.supplier]});
-  });
+  /* Pembelian tersimpan per barang; satu kali simpan (atau satu Stok Masuk Kelola) punya
+     tanggal, vendor, dan detik created_at yang sama, jadi digabung jadi satu entri.
+     Dibulatkan ke atas karena impor Kelola memundurkan tiap baris beberapa milidetik. */
+  if(owner||canAccess('pembelian')){
+    const grup=new Map();
+    bPurchases().forEach(p=>{ const ms=Date.parse(p.at); const k=p.date+'|'+(p.supplier||'')+'|'+(isNaN(ms)?p.id:Math.ceil(ms/1000));
+      if(!grup.has(k)) grup.set(k,[]); grup.get(k).push(p); });
+    grup.forEach(ps=>{
+      const p=ps[0], total=ps.reduce((a,x)=>a+(x.total||0),0), paid=ps.reduce((a,x)=>a+(x.paidAmount==null?(x.total||0):x.paidAmount),0);
+      ev.push({key:'m:'+p.id,id:p.id,type:'masuk',date:p.date,pay:riwPayKind(total,paid),method:[...new Set(ps.map(x=>x.paymentMethod||'Cash'))].join(' + '),buyer:'',vendor:p.supplier||'',
+        count:ps.length,qty:ps.reduce((a,x)=>a+(x.qty||0),0),total,paid,rec:p,items:ps,ref:ps.map(x=>x.itemName).join(', '),hay:[p.supplier,...ps.map(x=>x.itemName)]});
+    });
+  }
   if(owner||canAccess('audit')) bAudits().forEach(a=>{
     const items=a.items||[];
     ev.push({key:'a:'+a.id,id:a.id,type:'audit',title:/^Stok Transfer/.test(auditNoteOf(a)||'')?'Stok Transfer':'',date:a.date,pay:null,method:'',buyer:'',vendor:'',
@@ -5666,20 +5881,22 @@ function riwDetailHTML(e){
     return head(iconBtn('Ubah status',`changeStatus('${t.id}')`,IC_STATUS)+iconBtn('Ubah metode pembayaran',`openEditPaymentMethodModal('service','${t.id}')`,IC_EDIT)+(canDel?iconBtn('Hapus transaksi',`riwAfterAction();delService('${t.id}')`,IC_TRASH):''))
       +`<div class="riw-d-sum"><div>${e.count} Barang <span class="dim">/</span> ${e.qty} <span class="dim">/</span> Total: <b>${rp(t.revenue||0)}</b></div>
         <div>Pembeli: ${escH(t.cust||'-')}${t.phone?` <span class="dim">/</span> ${escH(t.phone)}`:''}${t.device?` <span class="dim">/</span> ${escH(t.device)}`:''}</div>
-        <div>Metode Pembayaran: ${escH(e.method||'-')} <span class="dim">/</span> Status: ${escH(t.status||'-')}</div></div>
+        <div>Metode Pembayaran: ${badgeBayar(t)} <span class="dim">/</span> Status: ${escH(t.status||'-')}</div></div>
       <div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(paid)}</b></span>${canPay?`<a role="button" tabindex="0" onclick="riwAfterAction();openPayServiceModal('${t.id}')" onkeydown="if(event.key==='Enter')this.click()">Kelola Pembayaran</a>`:''}</div>
       <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th><th class="num">Harga</th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="dim">Tanpa sparepart, hanya jasa.</td></tr>'}</tbody></table></div>
       <div class="riw-d-more"><span>Lainnya</span><button type="button" class="btn btn-tool btn-sm" onclick="printNota('${t.id}')">Nota</button></div>
-      ${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}`;
+      ${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}${t.receivedBy?kv('Teknisi penerima',escH(t.receivedBy)):''}${t.workedBy?kv('Teknisi pengerja',escH(t.workedBy)):''}${kv('Garansi part',escH(t.warranty||'Tanpa garansi'))}`;
   }
   if(e.type==='masuk'){
-    const p=e.rec, paid=p.paidAmount==null?p.total:p.paidAmount;
-    const canPay=e.pay==='belum'&&(owner||canAccess('utang_piutang'));
-    return head(iconBtn('Ubah metode pembayaran',`openEditPaymentMethodModal('purchase','${p.id}')`,IC_EDIT)+(owner?iconBtn('Hapus catatan',`riwAfterAction();delPurchase('${p.id}')`,IC_TRASH):''))
-      +`<div class="riw-d-sum"><div>1 Barang <span class="dim">/</span> ${p.qty||0}${showCost?` <span class="dim">/</span> Total Harga Modal: <b>${rp(p.total||0)}</b>`:''}</div>
-        <div>Vendor: ${escH(p.supplier||'-')}</div><div>Metode Pembayaran: ${escH(e.method||'-')}</div></div>
-      ${showCost?`<div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(paid)}</b></span>${canPay?`<a role="button" tabindex="0" onclick="riwAfterAction();openPayPurchaseModal('${p.id}')" onkeydown="if(event.key==='Enter')this.click()">Kelola Pembayaran</a>`:''}</div>`:''}
-      <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th>${showCost?'<th class="num">Modal/unit</th>':''}</tr></thead><tbody><tr><td><b>${escH(p.itemName||'-')}</b></td><td class="num" data-l="Jumlah">+${p.qty||0}</td>${showCost?`<td class="num" data-l="Modal/unit">${rp(p.cost||0)}</td>`:''}</tr></tbody></table></div>`;
+    const ps=e.items, p=e.rec, ids=ps.map(x=>x.id).join(',');
+    const bolehBayar=owner||canAccess('utang_piutang');
+    const rows=ps.map(x=>{ const belum=(x.paidAmount??x.total)<(x.total||0);
+      return `<tr><td><b>${escH(x.itemName||'-')}</b>${belum&&bolehBayar&&showCost?`<span class="sub"><a role="button" tabindex="0" onclick="riwAfterAction();openPayPurchaseModal('${x.id}')" onkeydown="if(event.key==='Enter')this.click()">Bayar utang barang ini</a></span>`:''}</td><td class="num" data-l="Jumlah">+${x.qty||0}</td>${showCost?`<td class="num" data-l="Modal/unit">${rp(x.cost||0)}</td><td class="num" data-l="Subtotal">${rp(x.total||0)}</td>`:''}</tr>`; }).join('');
+    return head(iconBtn('Ubah metode pembayaran',`openMetodeBeliGrup('${ids}')`,IC_EDIT)+(owner?iconBtn('Hapus catatan',`delPurchaseGrup('${ids}')`,IC_TRASH):''))
+      +`<div class="riw-d-sum"><div>${e.count} Barang <span class="dim">/</span> ${e.qty}${showCost?` <span class="dim">/</span> Total Harga Modal: <b>${rp(e.total)}</b>`:''}</div>
+        <div>Vendor: ${escH(p.supplier||'-')}</div><div>Metode Pembayaran: ${[...new Set(ps.map(x=>x.paymentMethod||'Cash'))].map(m=>`<span class="badge pm-badge ${kelasMetode(m)}">${escH(labelMetode(m))}</span>`).join(' ')}</div></div>
+      ${showCost?`<div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(e.paid)}</b></span></div>`:''}
+      <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th>${showCost?'<th class="num">Modal/unit</th><th class="num">Subtotal</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   const a=e.rec, items=a.items||[], note=auditNoteOf(a);
   return head((owner||canAccess('audit')?iconBtn('Ubah audit',`riwAfterAction();openEditAudit('${a.id}')`,IC_EDIT):'')
