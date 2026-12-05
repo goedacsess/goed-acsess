@@ -388,14 +388,14 @@
   .badge{ padding:3px 8px; border-radius:6px; font-size:12px; font-weight:600; display:inline-block; border:1px solid rgba(0,0,0,.06); }
   .badge-low{background:#f5e6e4;color:var(--red-t);} .badge-ok{background:#e2ede9;color:var(--green-t);} .badge-mid{background:#f3e9d9;color:var(--orange-t);} .badge-info{background:#e7e9f5;color:var(--purple-t);}
   body.dark-mode .badge{ border-color:rgba(255,255,255,.08); }
-  /* Warna per metode bayar supaya Cash/Transfer/QRIS/Debit terbaca sekilas di daftar. */
+  /* Warna per metode bayar supaya Cash/Transfer/QRIS/EDC terbaca sekilas di daftar. */
   .pm-cash{ --pm-bg:#e2ede9; --pm-fg:var(--green-t); }
   .pm-transfer{ --pm-bg:#e7e9f5; --pm-fg:var(--purple-t); }
   .pm-qris{ --pm-bg:#f3e9d9; --pm-fg:var(--orange-t); }
-  .pm-debit{ --pm-bg:#e4ebf1; --pm-fg:#3f5a73; }
+  .pm-edc{ --pm-bg:#e4ebf1; --pm-fg:#3f5a73; }
   .pm-lain{ --pm-bg:var(--hover-bg); --pm-fg:var(--gray); }
   body.dark-mode .pm-cash{ --pm-bg:#173026; } body.dark-mode .pm-transfer{ --pm-bg:#242840; }
-  body.dark-mode .pm-qris{ --pm-bg:#33290f; } body.dark-mode .pm-debit{ --pm-bg:#1f2b36; --pm-fg:#9db7cf; }
+  body.dark-mode .pm-qris{ --pm-bg:#33290f; } body.dark-mode .pm-edc{ --pm-bg:#1f2b36; --pm-fg:#9db7cf; }
   .pm-badge{ background:var(--pm-bg); color:var(--pm-fg); white-space:nowrap; }
   .pm-cell{ background:none; border:0; padding:0; cursor:pointer; display:inline-flex; flex-wrap:wrap; gap:4px; font:inherit; text-align:left; }
   .pm-cell:focus-visible{ outline:2px solid var(--primary); outline-offset:3px; border-radius:6px; }
@@ -497,12 +497,30 @@
   @media(min-width:901px) and (max-width:1439px){
     #transaksiTable th,#transaksiTable td,#piutangTable th,#piutangTable td,#pembelianTable th,#pembelianTable td{ padding-left:12px; padding-right:12px; }
   }
-  @media(min-width:901px) and (max-width:1199px){
-    #transaksiTable .row-actions{ display:grid; grid-template-columns:repeat(2,auto); justify-content:end; gap:6px; }
+  /* Di bawah 1440px tombol aksi disusun ke bawah: sebaris 3 tombol membuat tabel lebih lebar dari panel di jendela 1280. */
+  @media(min-width:901px) and (max-width:1439px){
+    #transaksiTable .row-actions{ display:grid; grid-template-columns:auto; justify-content:end; gap:6px; }
   }
   @media(min-width:901px) and (max-width:1099px){
     #transaksiTable th,#transaksiTable td{ padding-left:8px; padding-right:8px; }
-    #transaksiTable .row-actions{ grid-template-columns:auto; }
+  }
+  /* Jendela di bawah 1280px: Profit pindah ke bawah Total supaya tabel muat di panel tanpa terpotong. */
+  .tp-sub,.tp-sub-h,.ms-sub,.ms-sub-h{ display:none; }
+  /* Tanggal pembelian sudah tertulis di bawah nama barang: kolomnya disembunyikan di jendela sempit. */
+  @media(min-width:901px) and (max-width:1279px){ #pembelianTable thead th:nth-child(2),#pembelianTable tbody td:nth-child(2){ display:none; } }
+  /* Di bawah 1000px Metode pindah ke bawah Status. */
+  @media(min-width:901px) and (max-width:999px){
+    #stokTable th,#stokTable td,#piutangTable th,#piutangTable td,#utangTable th,#utangTable td,#pembelianTable th,#pembelianTable td{ padding-left:6px; padding-right:6px; }
+    #stokTable .row-actions{ display:grid; grid-template-columns:auto; justify-content:end; gap:6px; }
+    #transaksiTable th:nth-child(6),#transaksiTable td:nth-child(6){ display:none; }
+    #transaksiTable .ms-sub-h{ display:inline; }
+    #transaksiTable .ms-sub{ display:block; margin-top:6px; }
+    #transaksiTable tbody tr td:first-child{ padding-left:12px; }
+  }
+  @media(min-width:901px) and (max-width:1279px){
+    #transaksiTable th:nth-child(5),#transaksiTable td:nth-child(5){ display:none; }
+    #transaksiTable .tp-sub-h{ display:inline; }
+    #transaksiTable .tp-sub{ display:block; font-weight:700; font-size:12.5px; margin-top:2px; }
   }
   /* Sel tepi tetap punya jarak walau padding dirapatkan, supaya ikon tidak menempel ke sudut sorotan. */
   @media(min-width:901px){
@@ -2198,10 +2216,10 @@ function paymentMethodOptions(){
   return [...used];
 }
 /* Empat metode yang dipakai toko: dipilih dengan satu ketukan, tidak diketik. */
-const METODE_BAYAR=['Cash','Transfer','QRIS','Debit'];
+const METODE_BAYAR=['Cash','Transfer','QRIS','EDC'];
 const GARANSI_OPSI=['Tanpa garansi','7 hari','1 bulan','3 bulan','6 bulan','12 bulan'];
 // Kelas warna per metode; metode lain (data lama/impor) tetap abu-abu.
-const kelasMetode=m=>{ const k=labelMetode(m).toLowerCase(); return ['cash','transfer','qris','debit'].includes(k)?'pm-'+k:'pm-lain'; };
+const kelasMetode=m=>{ const k=labelMetode(m).toLowerCase(); return ['cash','transfer','qris','edc'].includes(k)?'pm-'+k:'pm-lain'; };
 function pilihMetodeHtml(nama,nilai,onpick=''){
   const v=labelMetode(nilai), opsi=METODE_BAYAR.includes(v)?METODE_BAYAR:[...METODE_BAYAR,v];
   return `<div class="pm-pick" role="radiogroup" aria-label="Metode pembayaran" data-name="${nama}">${opsi.map(m=>
@@ -3526,17 +3544,17 @@ function renderTransaksi(q=''){
     <td class="td-head" data-l=""><b>${escH(t.inv)}</b><br><span style="color:var(--gray);font-size:12px">${t.date}${jamDari(t)?' · '+jamDari(t):''}</span></td>
     <td data-l="Customer"><span><b>${escH(t.cust)}</b><br><span style="color:var(--gray);font-size:12px">${escH(t.device)}</span></span></td>
     <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}</span></td>
-    <td data-l="Total">${rp(t.revenue)}</td>
+    <td data-l="Total">${rp(t.revenue)}${showProfit?`<span class="tp-sub green">${rp(t.revenue-t.cogs)}</span>`:''}</td>
     <td data-l="Profit">${showProfit?`<b class="green">${rp(t.revenue-t.cogs)}</b>`:'<span style="color:var(--gray)">-</span>'}</td>
     <td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('service','${t.id}')">${badgeBayar(t)}</button></td>
-    <td data-l="Status"><button class="st-pill ${stClass[t.status]||'st-antri'}" onclick="changeStatus('${t.id}')">${escH(t.status||'Antri')}</button></td>
+    <td data-l="Status"><button class="st-pill ${stClass[t.status]||'st-antri'}" onclick="changeStatus('${t.id}')">${escH(t.status||'Antri')}</button><button type="button" class="pm-cell ms-sub" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('service','${t.id}')">${badgeBayar(t)}</button></td>
     <td class="td-act"><div class="row-actions">
       <button class="btn btn-sm btn-icon btn-purple" title="Cetak Nota" onclick="printNota('${t.id}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21V3z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg></button>
       ${showEditDate?`<button class="btn btn-sm btn-icon btn-gray" title="Ubah Tanggal" onclick="openEditDateModal('${t.id}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>`:''}
       ${showHapus?`<button class="btn btn-sm btn-icon btn-red" title="Hapus" onclick="delService('${t.id}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg></button>`:''}
     </div></td>
   </tr>`).join('');
-  document.getElementById('transaksiTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Invoice</th><th>Customer</th><th>Servis</th><th>Total</th><th>Profit</th><th>Metode</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('transaksiTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Invoice</th><th>Customer</th><th>Servis</th><th>Total${showProfit?'<span class="tp-sub-h"> / Profit</span>':''}</th><th>Profit</th><th>Metode</th><th>Status<span class="ms-sub-h"> / Metode</span></th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /* ============ NOTA / STRUK ============ */
@@ -5314,7 +5332,7 @@ function calcLabaRugi(start,end){
 
 /* Metode bayar diketik bebas ("Cash", "cash", "Tunai"): kelompokkan tanpa beda huruf
    besar/kecil, dan anggap "Tunai" sama dengan "Cash", supaya rinciannya tidak pecah. */
-const METODE_BAKU={cash:'Cash',tunai:'Cash',qris:'QRIS',transfer:'Transfer',tf:'Transfer',edc:'EDC',debit:'Debit',kredit:'Kredit'};
+const METODE_BAKU={cash:'Cash',tunai:'Cash',qris:'QRIS',transfer:'Transfer',tf:'Transfer',edc:'EDC',debit:'EDC',kredit:'Kredit'};
 function labelMetode(m){ const t=String(m||'').trim()||'Cash'; return METODE_BAKU[t.toLowerCase()]||t; }
 function tambahMetode(map,metode,jumlah){
   if(!jumlah) return;
