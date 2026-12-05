@@ -534,7 +534,8 @@
   .riw-layout{ display:grid; grid-template-columns:minmax(300px,380px) minmax(0,1fr); border-radius:var(--radius-lg); height:calc(100vh - 200px); min-height:440px; overflow:hidden; }
   .riw-list{ overflow-y:auto; border-right:1px solid var(--border); }
   .riw-item{ display:block; width:100%; text-align:left; background:transparent; color:var(--text); border:0; border-bottom:1px solid var(--border); border-radius:0; padding:14px 16px; cursor:pointer; font-size:14px; }
-  .riw-item:hover,.riw-item.sel{ background:var(--hover-bg); }
+  .riw-item:hover{ background:var(--hover-bg); }
+  .riw-item.sel{ background:var(--primary-light); box-shadow:inset 3px 0 0 var(--primary-t); }
   .riw-item:focus-visible{ outline:2px solid var(--primary-t); outline-offset:-2px; }
   .riw-row1{ display:flex; align-items:center; gap:8px; }
   .riw-ico{ display:inline-flex; flex-shrink:0; }
@@ -2162,7 +2163,18 @@ async function saveEditPaymentMethod(type,id){
 /* ============ BOOTSTRAP DATA DARI SUPABASE ============ */
 /* fetch tidak punya timeout bawaan: tanpa batas waktu, koneksi yang menggantung
    bikin loading screen berputar selamanya tanpa pesan error apa pun. */
-const BOOT_TIMEOUT_MS=20000;
+const BOOT_TIMEOUT_MS=60000;
+/* Supabase mengirim paling banyak 1000 baris per permintaan; ambil per halaman sampai habis. */
+const HAL_DB=1000;
+async function ambilSemua(buat){
+  const data=[];
+  for(let i=0;;i+=HAL_DB){
+    const r=await buat().range(i,i+HAL_DB-1);
+    if(r.error) return r;
+    data.push(...(r.data||[]));
+    if(!r.data||r.data.length<HAL_DB) return {data,error:null};
+  }
+}
 function withTimeout(promise, ms, msg){
   let timer;
   const limit=new Promise((_,reject)=>{ timer=setTimeout(()=>reject(new Error(msg)), ms); });
@@ -2171,18 +2183,18 @@ function withTimeout(promise, ms, msg){
 async function bootstrapData(){
   const [bRes, uRes, sRes, svRes, pRes, eRes, aRes, asRes, kpRes, alRes, feRes, atRes] = await withTimeout(Promise.all([
     sb.from('branches').select('*').order('name'),
-    sb.from('app_users').select('*'),
-    sb.from('stock').select('*'),
-    sb.from('services').select('*').order('created_at',{ascending:false}),
-    sb.from('purchases').select('*').order('created_at',{ascending:false}),
-    sb.from('expenses').select('*').order('created_at',{ascending:false}),
-    sb.from('audits').select('*').order('created_at',{ascending:false}),
+    ambilSemua(()=>sb.from('app_users').select('*').order('id')),
+    ambilSemua(()=>sb.from('stock').select('*').order('id')),
+    ambilSemua(()=>sb.from('services').select('*').order('created_at',{ascending:false}).order('id')),
+    ambilSemua(()=>sb.from('purchases').select('*').order('created_at',{ascending:false}).order('id')),
+    ambilSemua(()=>sb.from('expenses').select('*').order('created_at',{ascending:false}).order('id')),
+    ambilSemua(()=>sb.from('audits').select('*').order('created_at',{ascending:false}).order('id')),
     sb.from('app_settings').select('*').eq('id',1).maybeSingle(),
     sb.from('kasir_perms').select('*').eq('id',1).maybeSingle(),
-    sb.from('activity_log').select('*').order('created_at',{ascending:false}),
-    sb.from('face_enrollments').select('*'),
-    sb.from('attendance_log').select('*').order('created_at',{ascending:false})
-  ]), BOOT_TIMEOUT_MS, 'Server tidak merespons dalam 20 detik.');
+    ambilSemua(()=>sb.from('activity_log').select('*').order('created_at',{ascending:false}).order('id')),
+    ambilSemua(()=>sb.from('face_enrollments').select('*').order('id')),
+    ambilSemua(()=>sb.from('attendance_log').select('*').order('created_at',{ascending:false}).order('id'))
+  ]), BOOT_TIMEOUT_MS, 'Server tidak merespons dalam 60 detik.');
   const failed=[['cabang',bRes],['user',uRes],['stok',sRes],['servis',svRes],['pembelian',pRes],['pengeluaran',eRes],['audit',aRes],['pengaturan',asRes],['hak akses',kpRes],['aktivitas',alRes],['data wajah',feRes],['absensi',atRes]]
     .filter(([,r])=>r&&r.error).map(([label])=>label);
   if(failed.length) throw new Error('Data gagal dimuat: '+failed.join(', ')+'.');
