@@ -100,6 +100,8 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      // Timer tidak diperlambat saat jendela di belakang, supaya sambungan sinkron antar perangkat tidak putus.
+      backgroundThrottling: false,
       // Dimatikan hanya di build terpaket, supaya debugging saat ngoding tetap jalan.
       devTools: !app.isPackaged
     },

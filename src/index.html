@@ -2378,8 +2378,33 @@ function setupRealtimeSync(){
     .on('postgres_changes',{event:'*',schema:'public',table:'activity_log'}, p=>{ applyRealtimeChange(activityLog,p,fromDbActivity); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'face_enrollments'}, p=>{ applyRealtimeChange(faceEnrollments,p,fromDbFaceEnroll); })
     .on('postgres_changes',{event:'*',schema:'public',table:'attendance_log'}, p=>{ applyRealtimeChange(attendanceLog,p,fromDbAttendance); if(currentUser && document.getElementById('absensi').classList.contains('active')) renderAttendanceTable(); })
-    .subscribe();
+    .subscribe(status=>{ if(status!=='SUBSCRIBED') pernahPutus=true; });
+  /* Perubahan selama sambungan putus (laptop tidur, internet hilang) tidak dikirim ulang: ambil ulang semua saat tersambung lagi.
+     shortcut: stateChangeCallbacks milik realtime-js 2.x, periksa lagi kalau supabase-js naik versi mayor. */
+  const cb=sb.realtime.stateChangeCallbacks;
+  if(cb && !setupRealtimeSync.terpasang){
+    setupRealtimeSync.terpasang=true;
+    cb.close.push(()=>{ pernahPutus=true; });
+    cb.open.push(()=>{ if(pernahPutus){ pernahPutus=false; setTimeout(segarkanData,1500); } });
+  }
 }
+let pernahPutus=false, segarkanJalan=false, terakhirSegar=Date.now();
+async function segarkanData(){
+  if(DEMO_MODE || !currentUser || segarkanJalan) return;
+  segarkanJalan=true;
+  const cabang=currentBranch;
+  try{
+    await bootstrapData();
+    if(branches.some(b=>b.id===cabang)) currentBranch=cabang;
+    renderAll();
+  }catch(e){ console.warn('Gagal menyegarkan data:', e); }
+  finally{ segarkanJalan=false; terakhirSegar=Date.now(); }
+}
+/* Kembali ke aplikasi setelah lebih dari 30 detik: ambil ulang, jaga-jaga ada kiriman yang terlewat. */
+function segarkanKalauLama(){ if(document.visibilityState==='visible' && Date.now()-terakhirSegar>30000) segarkanData(); }
+document.addEventListener('visibilitychange', segarkanKalauLama);
+window.addEventListener('focus', segarkanKalauLama);
+window.addEventListener('online', segarkanData);
 
 /* ============ AUTH ============ */
 async function doLogin(){
