@@ -408,7 +408,7 @@
   .pm-split-toggle{ display:flex; align-items:center; gap:8px; font-weight:500; margin-bottom:12px; cursor:pointer; }
   .pm-split-toggle input{ width:18px; height:18px; margin:0; accent-color:var(--primary); }
   .pm-split{ display:grid; grid-template-columns:1fr 1fr; gap:0 16px; padding:14px; border:1px solid var(--border-strong); border-radius:10px; margin-bottom:12px; }
-  .pm-split[hidden]{ display:none; }
+  .pm-split[hidden],#s_warranty_c[hidden]{ display:none; }
   .pm-split .pm-pick{ margin-bottom:6px; }
   .pm-sisa{ font-size:12.5px; color:var(--gray); margin:0; }
   .pm-sisa.red{ color:var(--red-t); }
@@ -2217,7 +2217,7 @@ function paymentMethodOptions(){
 }
 /* Empat metode yang dipakai toko: dipilih dengan satu ketukan, tidak diketik. */
 const METODE_BAYAR=['Cash','Transfer','QRIS','EDC'];
-const GARANSI_OPSI=['Tanpa garansi','7 hari','1 bulan','3 bulan','6 bulan','12 bulan'];
+const GARANSI_OPSI=['Tanpa garansi','1 bulan','6 bulan','10 bulan','12 bulan','24 bulan','Custom'];
 // Kelas warna per metode; metode lain (data lama/impor) tetap abu-abu.
 const kelasMetode=m=>{ const k=labelMetode(m).toLowerCase(); return ['cash','transfer','qris','edc'].includes(k)?'pm-'+k:'pm-lain'; };
 function pilihMetodeHtml(nama,nilai,onpick=''){
@@ -3366,7 +3366,7 @@ function openServiceModal(){
         <div><label>Status Awal</label><select id="s_status">${STATUSES.map(x=>`<option>${x}</option>`).join('')}</select></div>
       </div>
       <div class="form-grid">
-        <div><label for="s_warranty">Garansi Part</label><select id="s_warranty">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select></div>
+        <div><label for="s_warranty">Garansi Part</label><select id="s_warranty" onchange="const c=document.getElementById('s_warranty_c'); c.hidden=this.value!=='Custom'; if(!c.hidden) c.focus();">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select><input id="s_warranty_c" type="text" maxlength="40" placeholder="Tulis lama garansi, mis. 2 minggu" aria-label="Garansi custom" style="margin-top:8px;width:100%" hidden></div>
         <div><label>Status Pembayaran</label><select id="s_paystatus" onchange="document.getElementById('s_payamount_wrap').style.display=this.value==='belum'?'block':'none';splitHitung()"><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option></select></div>
       </div>
       <div id="s_payamount_wrap" style="display:none"><label>Dibayar Sekarang</label><input id="s_payamount" type="text" inputmode="numeric" value="0" oninput="formatRupiahLive(this);splitHitung()"></div>
@@ -3470,7 +3470,7 @@ async function saveService(){
     paidAmount,
     paymentMethod:bayar.paymentMethod, payments:bayar.payments,
     receivedBy:val('s_recv').trim(), workedBy:val('s_work').trim(),
-    warranty:val('s_warranty')==='Tanpa garansi'?'':val('s_warranty')
+    warranty:val('s_warranty')==='Tanpa garansi'?'':val('s_warranty')==='Custom'?val('s_warranty_c').trim():val('s_warranty')
   };
   services.unshift(ns);
   closeModal(); renderAll();
