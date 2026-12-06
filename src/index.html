@@ -1134,6 +1134,7 @@
     .perm-grid{ grid-template-columns:1fr; }
     .flex-row{ gap:8px; }
     .search-box{ max-width:none; flex:1; }
+    .stok-filter > input.search-box{ flex:1 1 100%; } .stok-filter > .search-box{ min-width:0; flex:1 1 0; }
     input,select,textarea,.btn{ font-size:16px; }
   }
   @media(max-width:900px){ .sidebar.collapsed{ width:260px; } .sidebar.collapsed ~ .main{ margin-left:0; } }
@@ -1486,7 +1487,7 @@
           <button class="btn" onclick="openStockModal()">+ Tambah Item</button>
         </span>
       </h2>
-      <div class="flex-row" style="margin-bottom:16px">
+      <div class="flex-row stok-filter" style="margin-bottom:16px">
         <input class="search-box" placeholder="Cari sparepart..." oninput="renderStok(this.value)">
         <select class="search-box" id="filterKategori" onchange="renderStok()"><option value="">Semua Kategori</option></select>
         <select class="search-box" id="urutStok" aria-label="Urutkan barang" onchange="localStorage.setItem('urutStok',this.value);renderStok()">
@@ -2562,6 +2563,8 @@ async function doLogin(){
   }
   pulihkanPesan();
   currentUser = found;
+  // Masuk dari mode demo tanpa muat ulang: lembar gaji demo jangan terbawa ke akun asli.
+  mgData={}; mgLembar=null; mgKotor=false;
   applyAppSettings();
   initApp();
 }
@@ -4447,11 +4450,20 @@ async function delExpense(id){
 /* ============ MANAJEMEN GOED (pembagian gaji) ============ */
 /* Satu lembar per bulan di tabel payroll (supabase/migrasi-5 dan 6): owner dan manajer yang dicentang.
    Persen dihitung dari profit dikurangi beban, terpisah untuk gaji dan pengerjaan mesin. */
-let mgData={}, mgMuat=false, mgBulan='', mgLembar=null, mgKotor=false;
+let mgData={}, mgBulan='', mgLembar=null, mgKotor=false;
 /* Lembar berisi bagian gaji (akar) dan bagian pengerjaan mesin (.mesin), rumusnya sama. */
 const mgBagKosong=()=>({profit:0,beban:[],orang:[]});
 const mgKosong=()=>({...mgBagKosong(),mesin:mgBagKosong()});
-function mgSalin(d){ const c=JSON.parse(JSON.stringify(d||mgKosong())); c.mesin=c.mesin||mgBagKosong(); return c; }
+/* Data dari server dirapikan ke bentuk yang diharapkan sebelum masuk ke HTML:
+   lembar ini bisa ditulis manajer, jadi isinya tidak boleh dipercaya begitu saja. */
+const mgAngka=v=>Number.isFinite(Number(v))?Number(v):0;
+function mgRapikan(b){
+  const d=b&&typeof b==='object'?b:{}, arr=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+  return {profit:mgAngka(d.profit),
+    beban:arr(d.beban).map(x=>({nama:String(x.nama??''),jumlah:mgAngka(x.jumlah)})),
+    orang:arr(d.orang).map(x=>({nama:String(x.nama??''),tipe:x.tipe==='persen'?'persen':'nominal',nilai:mgAngka(x.nilai)}))};
+}
+function mgSalin(d){ return {...mgRapikan(d),mesin:mgRapikan(d&&d.mesin)}; }
 const mgB=k=>k==='m'?mgLembar.mesin:mgLembar;
 const mgId=(k,nama)=>nama+(k==='m'?'M':'');
 function mgHitung(l){
@@ -4464,16 +4476,22 @@ function mgHitung(l){
 async function renderManajemen(){
   const m=document.getElementById('mgMonth');
   if(!m.value) m.value=todayStr().slice(0,7);
-  if(!mgMuat && !DEMO_MODE){
-    document.getElementById('mgStatus').textContent='Memuat...';
+  // Kembali ke halaman ini dengan isian belum disimpan: jangan ditimpa.
+  if(mgKotor && mgLembar && mgBulan===m.value) return;
+  if(!DEMO_MODE){
+    /* Dimuat ulang tiap halaman dibuka, supaya isian dari perangkat lain ikut terlihat.
+       Selama memuat halaman dikunci, ketikan tidak hilang tertimpa hasil muat. */
+    const pg=document.getElementById('manajemen'), st=document.getElementById('mgStatus');
+    pg.inert=true; st.textContent='Memuat...';
     const {data,error}=await sb.from('payroll').select('*');
-    if(error){ document.getElementById('mgStatus').textContent=/payroll/.test(error.message)?'Tabel gaji belum ada. Jalankan supabase/migrasi-5-manajemen-gaji.sql di Supabase.':'Gagal memuat: '+error.message; return; }
-    (data||[]).forEach(r=>{ mgData[r.month]=r.data; }); mgMuat=true;
+    pg.inert=false;
+    if(error){ mgLembar=null; st.textContent=/payroll/.test(error.message)?'Tabel gaji belum ada. Jalankan supabase/migrasi-5-manajemen-gaji.sql di Supabase.':'Gagal memuat: '+error.message; return; }
+    mgData={}; (data||[]).forEach(r=>{ mgData[r.month]=r.data; });
   }
   mgMuatBulan(m.value);
 }
 function mgMuatBulan(bulan){
-  mgBulan=bulan;
+  mgBulan=bulan; document.getElementById('mgMonth').value=bulan;
   /* Bulan baru: bawa nama dan beban dari bulan tersimpan terakhir, profit dikosongkan. */
   const lalu=Object.keys(mgData).filter(k=>k<bulan).sort().pop();
   if(mgData[bulan]) mgLembar=mgSalin(mgData[bulan]);
@@ -4485,6 +4503,7 @@ function mgMuatBulan(bulan){
 }
 async function mgGantiBulan(){
   const m=document.getElementById('mgMonth');
+  if(!mgLembar) return;
   if(mgKotor && !(await tanya('Perubahan bulan '+expMonthLabel(mgBulan)+' belum disimpan. Pindah bulan tanpa menyimpan?',{ok:'Pindah'}))){ m.value=mgBulan; return; }
   if(m.value) mgMuatBulan(m.value);
 }
@@ -4504,12 +4523,14 @@ function mgRenderBag(k){
 }
 const MG_IKON_HAPUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--red-t)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V3h6v3"/></svg>';
 function mgTambah(jenis,k='g'){
+  if(!mgLembar) return;
   mgB(k)[jenis].push(jenis==='beban'?{nama:'',jumlah:0}:{nama:'',tipe:'nominal',nilai:0});
   mgRenderBag(k); mgUbah();
   const baris=document.querySelectorAll('#'+mgId(k,jenis==='beban'?'mgBeban':'mgOrang')+' .mg-row'); baris[baris.length-1]?.querySelector('input')?.focus();
 }
-function mgHapus(jenis,i,k='g'){ mgB(k)[jenis].splice(i,1); mgRenderBag(k); mgUbah(); }
+function mgHapus(jenis,i,k='g'){ if(!mgLembar) return; mgB(k)[jenis].splice(i,1); mgRenderBag(k); mgUbah(); }
 function mgUbah(awal){
+  if(!mgLembar) return;
   if(!awal) mgKotor=true;
   ['g','m'].forEach(mgRingkas);
   const st=document.getElementById('mgStatus');
@@ -4537,6 +4558,7 @@ function mgBersih(L){
     orang:L.orang.filter(o=>o.nama.trim()||o.nilai).map(o=>({nama:o.nama.trim(),tipe:o.tipe==='persen'?'persen':'nominal',nilai:+o.nilai||0}))};
 }
 async function mgSimpan(){
+  if(!mgLembar) return;
   const bersih={...mgBersih(mgLembar),mesin:mgBersih(mgLembar.mesin)};
   const lama=mgData[mgBulan];
   mgData[mgBulan]=bersih; mgKotor=false; mgUbah(true);
