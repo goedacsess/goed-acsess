@@ -542,7 +542,7 @@
   #pbWork .audit-phys:not(.pb-cost){ width:72px; }
   #pbWork .audit-row-name{ min-width:150px; }
   #pbWork th,#pbWork td{ padding:12px 8px; }
-  @media(max-width:900px){ .pb-field{ flex:1 1 100%; } .pb-cost{ width:112px; } .pb-total{ margin-left:0; } }
+  @media(max-width:900px){ .pb-field{ flex:1 1 100%; min-width:0; } .pb-cost{ width:112px; } .pb-total{ margin-left:0; } }
 
   /* ===== PENGELUARAN: ringkasan kategori + tabel per bulan (gaya Kelola) ===== */
   .exp-bar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; margin-bottom:16px; }
@@ -1184,6 +1184,10 @@
   }
 
   input[type=checkbox],input[type=radio]{ width:auto; height:auto; margin-bottom:0; }
+  /* Kolom tanggal/jam bawaan iOS mengabaikan box-sizing, jadi padding-nya menambah lebar dan kolom melewati tepi
+     layar. Tampilan bawaan dimatikan khusus iOS (@supports ini hanya cocok di WebKit iOS); pemilih tanggal tetap muncul. */
+  input[type=date],input[type=time]{ min-width:0; max-width:100%; }
+  @supports (-webkit-touch-callout:none){ input[type=date],input[type=time]{ -webkit-appearance:none; appearance:none; display:block; text-align:left; } }
 
   /* ===== TOMBOL SEKUNDER: putih berbingkai, isi teks gelap (gaya Kelola) ===== */
   .btn.btn-tool{ background:var(--card-bg); color:var(--text); border:1px solid var(--border-strong); filter:none; }
