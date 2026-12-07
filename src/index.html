@@ -4372,13 +4372,29 @@ async function savePurchases(){
   pbPersist(); renderAll(); pbRender();
   if(failed.length) alert(`${failed.length} BARANG TIDAK TERSIMPAN:\n\n${failed.map(i=>'- '+pbNameOf(i)).join('\n')}\n\nKoneksi ke server bermasalah, jadi catatan barang itu dibatalkan dan stoknya dikembalikan. Barang lain sudah tersimpan. Periksa koneksi lalu simpan lagi; barang yang gagal masih ada di daftar.`);
 }
-async function delPurchase(id){
-  if((await tanya('Hapus catatan?',{ok:'Hapus',bahaya:true}))){
-    purchases=purchases.filter(x=>x.id!==id);
-    renderAll();
-    await dbCall(sb.from('purchases').delete().eq('id',id), 'hapus pembelian');
+/* Hapus Stok Masuk = batalkan pembeliannya: stok barang dikurangi lagi sebanyak qty-nya,
+   kebalikan dari hapus servis yang mengembalikan stok. Ditolak kalau stok jadi minus
+   (barangnya sudah terjual). Stok di server baru diubah setelah catatannya benar-benar
+   terhapus; kalau gagal, layar dikembalikan seperti semula. */
+async function hapusPembelian(list, judul){
+  const ps=list.map(id=>purchases.find(x=>x.id===id)).filter(Boolean); if(!ps.length) return;
+  const per=new Map();
+  ps.forEach(p=>{ const s=stock.find(x=>x.id===p.itemId), q=Number(p.qty)||0; if(s&&q) per.set(s,(per.get(s)||0)+q); });
+  const kurang=[...per].map(([s,q])=>({s,q}));
+  const neg=kurang.find(b=>b.s.qty-b.q<0);
+  if(neg){ alert(`Stok Masuk tidak bisa dihapus: stok "${neg.s.name}" tinggal ${neg.s.qty}, akan jadi minus (${neg.s.qty-neg.q}). Barangnya mungkin sudah terjual. Kalau catatan ini memang salah, sesuaikan stoknya lewat Stock Audit.`); return; }
+  if(!(await tanya(judul+(kurang.length?`\n\nStok ${kurang.length} barang ikut dikurangi:\n`+kurang.map(b=>`${b.s.name}: ${b.s.qty} → ${b.s.qty-b.q}`).join('\n'):'\n\nStok barang tidak berubah.'),{ok:'Hapus',bahaya:true}))) return;
+  const simpan=purchases;
+  kurang.forEach(b=>{ b.s.qty-=b.q; });
+  purchases=purchases.filter(x=>!list.includes(x.id));
+  riwAfterAction(); renderAll();
+  if(!await dbCall(sb.from('purchases').delete().in('id',list), 'hapus pembelian')){
+    kurang.forEach(b=>{ b.s.qty+=b.q; }); purchases=simpan; renderAll(); return;
   }
+  await Promise.all(kurang.map(b=>dbUbahStok(b.s, -b.q, 'kurangi stok dari hapus Stok Masuk')));
+  renderAll();
 }
+async function delPurchase(id){ await hapusPembelian([id],'Hapus catatan Stok Masuk ini?'); }
 /* Aksi untuk satu kelompok Stok Masuk di Riwayat (beberapa baris pembelian). */
 function openMetodeBeliGrup(ids){
   const ps=ids.split(',').map(id=>purchases.find(x=>x.id===id)).filter(Boolean); if(!ps.length) return;
@@ -4396,11 +4412,7 @@ async function saveMetodeBeliGrup(ids){
 }
 async function delPurchaseGrup(ids){
   const list=ids.split(',');
-  if(!(await tanya(`Hapus catatan Stok Masuk ini (${list.length} barang)?`,{ok:'Hapus',bahaya:true}))) return;
-  const simpan=purchases;
-  purchases=purchases.filter(x=>!list.includes(x.id));
-  riwAfterAction(); renderAll();
-  if(!await dbCall(sb.from('purchases').delete().in('id',list), 'hapus pembelian')){ purchases=simpan; renderAll(); }
+  await hapusPembelian(list,`Hapus catatan Stok Masuk ini (${list.length} barang)?`);
 }
 function renderPembelian(){ pbRender(); pbRenderHistory(); }
 function pbRenderHistory(){
