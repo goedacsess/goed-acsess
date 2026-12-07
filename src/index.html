@@ -3652,13 +3652,18 @@ async function delService(id){
 
 function changeStatus(id){
   const t=services.find(x=>x.id===id);
-  const opts=STATUSES.map(x=>`<button class="btn btn-sm ${stClass[x]}" style="margin:4px" onclick="${x==='Batal'&&t.status!=='Batal'?`konfirmBatal('${id}')`:`setStatus('${id}','${x}')`}">${x}</button>`).join('');
+  const boleh=bolehBatal(), kunci=x=>!boleh&&(x==='Batal'||t.status==='Batal');
+  const opts=STATUSES.map(x=>`<button class="btn btn-sm ${stClass[x]}" style="margin:4px" ${kunci(x)&&x!==t.status?'disabled title="Butuh izin Hapus Transaksi"':''} onclick="${x==='Batal'&&t.status!=='Batal'?`konfirmBatal('${id}')`:`setStatus('${id}','${x}')`}">${x}</button>`).join('')
+    +(boleh?'':`<p style="color:var(--gray);font-size:13px;margin-top:8px">${t.status==='Batal'?'Mengaktifkan lagi transaksi batal':'Membatalkan transaksi'} butuh izin Hapus Transaksi.</p>`);
   showModal(`<h3>Ubah Status: ${escH(t.inv)}</h3><p style="color:var(--gray);margin-bottom:16px">${escH(t.cust)} • ${escH(t.device)}</p>${opts}<div style="margin-top:16px"><button class="btn btn-gray" onclick="closeModal()">Tutup</button></div>`);
 }
 /* Batal dengan alasan: stoknya dikembalikan. Batal lama tanpa alasan (sebelum fitur ini)
    stoknya belum pernah dikembalikan, jadi diperlakukan seperti transaksi biasa saat diaktifkan/dihapus. */
 const stokSudahKembali=t=>t.status==='Batal'&&!!t.cancelReason;
+// Batal efeknya sama dengan hapus (omzet hilang, stok kembali), jadi butuh izin yang sama.
+const bolehBatal=()=>currentUser.role==='owner'||canAccess('hapus_transaksi');
 function konfirmBatal(id){
+  if(!bolehBatal()){ alert('Anda tidak punya akses membatalkan transaksi'); return; }
   const t=services.find(x=>x.id===id); if(!t) return;
   const kembali=(t.parts||[]).filter(p=>stock.some(s=>s.id===p.partId));
   showModal(`<h3>Batalkan ${escH(t.inv)}?</h3>
@@ -3677,6 +3682,7 @@ function simpanBatal(id){
 async function setStatus(id,st,alasan=''){
   const t=services.find(x=>x.id===id); const lama=t.status, alasanLama=t.cancelReason||'';
   if(lama===st){ closeModal(); return; }
+  if((st==='Batal'||lama==='Batal')&&!bolehBatal()){ alert('Anda tidak punya akses membatalkan transaksi'); return; }
   /* Masuk ke Batal: sparepart yang memotong Data Stok dikembalikan. Keluar dari Batal:
      dipotong lagi. Part tanpa barang di Data Stok (servis tanpa part, impor Kelola) tidak menggerakkan stok. */
   const arah = st==='Batal' ? (alasan?1:0) : stokSudahKembali(t) ? -1 : 0;
