@@ -137,6 +137,9 @@
   /* Modal bisa digulir; kilau ::after (absolute, setinggi area awal) ikut tergulir
      dan muncul sebagai garis kotak di tengah isi. Bingkai inset sudah cukup. */
   .modal::after{ display:none; }
+  /* Sama untuk daftar yang bisa digulir: daftar barang (Stok Audit, Pembelian Stok, Kasir)
+     dan tabel pengeluaran yang bergeser ke samping. */
+  .audit-pick-list::after,.exp-table-wrap::after{ display:none; }
   /* Tanpa backdrop-filter, kaca harus jatuh ke permukaan padat supaya teks
      tidak menumpuk di atas apa pun yang ada di belakangnya. */
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -612,6 +615,7 @@
   .riw-badge.ok{ background:rgba(15,110,86,.14); color:var(--green-t); }
   .riw-badge.warn{ background:rgba(184,134,61,.18); color:#74531f; }
   body.dark-mode .riw-badge.warn{ color:#e0aa5c; }
+  .riw-badge.batal{ background:rgba(190,60,50,.14); color:var(--red-t); }
   .riw-detail{ overflow-y:auto; padding:20px 24px; }
   .riw-d-empty{ display:flex; align-items:center; justify-content:center; height:100%; min-height:200px; color:var(--gray); text-align:center; }
   .riw-d-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid var(--border); }
@@ -653,7 +657,9 @@
   .svc-step{ display:inline-flex; align-items:center; border:1px solid var(--border-strong); border-radius:10px; overflow:hidden; }
   .svc-step button{ width:40px; height:44px; border:0; background:transparent; color:var(--text); font-size:18px; cursor:pointer; }
   .svc-step button:hover{ background:var(--hover-bg); }
-  .svc-step span{ min-width:32px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
+  .svc-step input{ width:56px; height:44px; margin:0; padding:0 4px; line-height:44px; border:0; border-radius:0; background:transparent; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; -webkit-appearance:none; appearance:none; -moz-appearance:textfield; }
+  .svc-step input:focus{ box-shadow:inset 0 0 0 2px var(--primary-t); }
+  .svc-step input::-webkit-inner-spin-button,.svc-step input::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
   .svc-price{ margin:0; }
   .svc-price span{ display:none; }
   .svc-price input{ margin:0; text-align:right; }
@@ -831,8 +837,8 @@
   .lap-bar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
   /* Manajemen Goed: lembar gaji per bulan. */
   .sku-row{ display:flex; gap:8px; align-items:flex-start; } .sku-row input{ flex:1; min-width:0; } .sku-row .btn{ flex-shrink:0; height:40px; }
-  .mg-bar{ display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
-  .mg-month{ margin:0; } .mg-month input{ width:190px; margin:0; }
+  .mg-bar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .mg-month{ margin:0; display:flex; align-items:center; gap:10px; } .mg-month input{ width:190px; margin:0; }
   .mg-status{ margin-left:auto; font-size:13px; color:var(--gray); }
   .mg-grid{ display:grid; grid-template-columns:1fr; gap:20px; margin-bottom:20px; }
   .mg-grid .panel{ margin-bottom:0; }
@@ -893,7 +899,7 @@
   .lap-pop-row{ display:flex; justify-content:space-between; gap:28px; padding:9px 16px; font-size:14px; }
   .lap-pop-row span{ color:var(--gray); }
   .lap-pop-row b{ font-weight:600; font-variant-numeric:tabular-nums; }
-  @media(max-width:900px){ .lap-dd{ width:40px; height:40px; margin:-10px -10px -10px -2px; } .lap-cards .stat-card .lap-val{ font-size:min(17px,4.3vw); } }
+  @media(max-width:900px){ .lap-dd{ width:40px; height:32px; margin:-4px 0 -4px -2px; } .lap-cards .stat-card .lap-val{ font-size:min(17px,4.3vw); } }
   @media(max-width:1100px){ .lap-cards{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media(max-width:900px){
     /* Kelola: kisi dua kolom rapat tanpa bingkai luar, dipisah garis tipis saja. */
@@ -1204,6 +1210,8 @@
   .row-actions .btn-icon{ background:var(--card-bg); color:var(--text); border:1px solid var(--border-strong); }
   .row-actions .btn-icon:hover{ background:var(--hover-bg); filter:none; }
   .row-actions .btn-icon.btn-red{ color:var(--red-t); }
+  body.dark-mode .row-actions .btn-icon.btn-gray{ background:var(--card-bg); }
+  body.dark-mode .row-actions .btn-icon.btn-gray:hover{ background:var(--hover-bg); }
 
   /* ===== SEARCHABLE SELECT (combobox for sparepart/item search) ===== */
   @media(max-width:900px){ .row-actions{ justify-content:flex-start; flex-wrap:wrap; } }
@@ -1470,7 +1478,7 @@
         </span>
       </h2>
       <div class="flex-row" style="margin-bottom:16px">
-        <input class="search-box" placeholder="Cari customer/device..." oninput="renderTransaksi(this.value)">
+        <input class="search-box" placeholder="Cari" aria-label="Cari customer atau device" oninput="renderTransaksi(this.value)">
         <select class="search-box" id="filterStatus" onchange="renderTransaksi()">
           <option value="">Semua Status</option><option>Antri</option><option>Proses</option><option>Selesai</option><option>Diambil</option><option>Batal</option>
         </select>
@@ -1516,7 +1524,7 @@
       <section class="panel audit-pick" aria-labelledby="auditPickTitle">
         <h2 id="auditPickTitle">Pilih Barang</h2>
         <div class="audit-filters">
-          <input type="search" id="auditSearch" class="audit-search" placeholder="Cari dari nama atau SKU" autocomplete="off" aria-label="Cari barang untuk diaudit" oninput="renderAuditPick()">
+          <input type="search" id="auditSearch" class="audit-search" placeholder="Cari" autocomplete="off" aria-label="Cari barang untuk diaudit dari nama atau SKU" oninput="renderAuditPick()">
           <select id="auditCategory" aria-label="Filter kategori" onchange="renderAuditPick()"><option value="">Semua Kategori</option></select>
           <button type="button" class="btn btn-tool btn-icon" id="auditClearBtn" onclick="auditClearAll()" aria-label="Kosongkan daftar audit" title="Kosongkan daftar audit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V3h6v3"/></svg></button>
         </div>
@@ -1539,7 +1547,7 @@
     </div>
     <div class="panel">
       <h2>Riwayat Audit
-        <input type="search" id="auditHistSearch" class="audit-search audit-hist-search" placeholder="Cari nama barang, tanggal, atau petugas..." autocomplete="off" aria-label="Cari riwayat audit" oninput="renderAuditHistory()">
+        <input type="search" id="auditHistSearch" class="audit-search audit-hist-search" placeholder="Cari" autocomplete="off" aria-label="Cari riwayat audit: nama barang, tanggal, atau petugas" oninput="renderAuditHistory()">
       </h2>
       <div id="auditHistory"></div>
     </div>
@@ -1555,7 +1563,7 @@
       <section class="panel audit-pick" aria-labelledby="pbPickTitle">
         <h2 id="pbPickTitle">Pilih Barang</h2>
         <div class="audit-filters">
-          <input type="search" id="pbSearch" class="audit-search" placeholder="Cari nama atau SKU..." autocomplete="off" aria-label="Cari barang" oninput="pbRenderPick()">
+          <input type="search" id="pbSearch" class="audit-search" placeholder="Cari" autocomplete="off" aria-label="Cari barang dari nama atau SKU" oninput="pbRenderPick()">
           <select id="pbCategory" aria-label="Filter kategori" onchange="pbRenderPick()"><option value="">Semua Kategori</option></select>
         </div>
         <div class="audit-pick-actions">
@@ -1623,7 +1631,7 @@
 
   <div class="page" id="riwayat">
     <div class="riw-filters">
-      <input type="search" id="riwSearch" class="riw-search" placeholder="Cari invoice, pelanggan, atau barang" autocomplete="off" aria-label="Cari riwayat" oninput="renderRiwayat()">
+      <input type="search" id="riwSearch" class="riw-search" placeholder="Cari" autocomplete="off" aria-label="Cari riwayat: invoice, pelanggan, atau barang" oninput="renderRiwayat()">
       <button type="button" class="btn btn-tool riw-filter-btn" id="riwFilterBtn" aria-expanded="false" onclick="riwToggleFilters()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 4 21 4 14 12.5 14 19 10 21 10 12.5"/></svg>Filter</button>
       <select id="riwPeriod" aria-label="Periode" onchange="renderRiwayat()">
         <option value="hari_ini">Hari Ini</option><option value="7hari">7 Hari Terakhir</option>
@@ -1643,7 +1651,7 @@
       <select id="riwVendor" aria-label="Vendor" onchange="renderRiwayat()"><option value="">Semua Vendor</option></select>
       <select id="riwMethod" aria-label="Metode pembayaran" onchange="renderRiwayat()"><option value="">Semua Metode</option></select>
       <select id="riwPay" aria-label="Status pembayaran" onchange="renderRiwayat()">
-        <option value="">Semua Status Bayar</option><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option>
+        <option value="">Semua Status Bayar</option><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option><option value="batal">Dibatalkan</option>
       </select>
       <button class="btn" onclick="downloadRiwayat()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 20h16"/></svg>Download</button>
     </div>
@@ -2022,7 +2030,7 @@ function bersihParts(v){
     ...(Number.isFinite(p.stokAwal)?{stokAwal:p.stokAwal}:{})
   }));
 }
-function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, receivedBy:r.received_by||'', workedBy:r.worked_by||'', warranty:r.warranty||'', payments:bersihBayar(r.payments)}; }
+function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, receivedBy:r.received_by||'', workedBy:r.worked_by||'', warranty:r.warranty||'', payments:bersihBayar(r.payments), cancelReason:r.cancel_reason||''}; }
 function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod, ...(p.at?{created_at:p.at}:{})}; }
 function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
 function toDbActivity(a){ return {id:a.id, branch_id:a.branch, log_date:a.date, author:a.author, note:a.note}; }
@@ -2288,11 +2296,12 @@ const PERM_LABELS = {
 
 const bStock     = ()=> stock.filter(x=>x.branch===currentBranch);
 const bServices  = ()=> services.filter(x=>x.branch===currentBranch);
+const bServicesSah = ()=> bServices().filter(x=>x.status!=='Batal'); // Batal tidak dihitung omzet, profit, piutang
 const bPurchases = ()=> purchases.filter(x=>x.branch===currentBranch);
 const bExpenses  = ()=> expenses.filter(x=>x.branch===currentBranch);
 const bAudits    = ()=> audits.filter(x=>x.branch===currentBranch);
 const bActivity  = ()=> activityLog.filter(x=>x.branch===currentBranch);
-const bPiutang   = ()=> bServices().filter(s=>s.paidAmount!=null && s.paidAmount < s.revenue);
+const bPiutang   = ()=> bServicesSah().filter(s=>s.paidAmount!=null && s.paidAmount < s.revenue);
 const bUtang     = ()=> bPurchases().filter(p=>p.paidAmount!=null && p.paidAmount < p.total);
 const branchName = id => (branches.find(b=>b.id===id)||{}).name||'-';
 function paymentMethodOptions(){
@@ -2317,6 +2326,14 @@ const metodeDipilih=nama=>{ const b=document.querySelector(`.pm-pick[data-name="
 /* Split payment disimpan di payments; transaksi biasa hanya punya paymentMethod. */
 const rincianBayar=t=>(t.payments&&t.payments.length>1)?t.payments:[{method:t.paymentMethod||'Cash',amount:t.paidAmount==null?t.revenue:t.paidAmount}];
 const badgeBayar=t=>rincianBayar(t).map(p=>`<span class="badge pm-badge ${kelasMetode(p.method)}">${escH(labelMetode(p.method))}${t.payments&&t.payments.length>1?' '+rpShort(p.amount):''}</span>`).join(' ');
+/* Cicilan piutang: tambahkan ke rincian per metode, supaya laporan kas per metode sesuai uang yang
+   benar-benar masuk (misal DP Cash, pelunasan Transfer). Satu metode saja tetap tanpa payments. */
+function tambahBayar(t,method,amount){
+  const ps=rincianBayar(t).filter(p=>(p.amount||0)>0).map(p=>({method:p.method,amount:p.amount}));
+  const ada=ps.find(p=>p.method===method); if(ada) ada.amount+=amount; else if(amount>0) ps.push({method,amount});
+  if(ps.length>1) return {paymentMethod:ps.map(p=>p.method).join(' + '), payments:ps};
+  return {paymentMethod:ps.length?ps[0].method:method, payments:null};
+}
 // Jumlah per metode untuk laporan: split dibagi sesuai porsinya.
 function bagiMetode(map,t,jumlah){
   const ps=t.payments&&t.payments.length>1?t.payments:null;
@@ -2725,6 +2742,7 @@ function toggleDarkMode(){
   document.body.classList.toggle('dark-mode');
   localStorage.setItem('goedacsess_darkmode', document.body.classList.contains('dark-mode')?'1':'0');
   syncThemeToggleIcon();
+  if(currentUser) renderAll(); // warna grafik diambil dari tema saat digambar
 }
 initDarkMode();
 
@@ -3342,9 +3360,9 @@ async function saveStock(id){
 async function delStock(id){
   if(!canAccess('hapus_stok') && currentUser.role!=='owner'){alert('Anda tidak punya akses hapus stok');return;}
   if((await tanya('Hapus item?',{ok:'Hapus',bahaya:true}))){
-    stock=stock.filter(x=>x.id!==id);
+    const i=stock.findIndex(x=>x.id===id), brg=stock[i]; stock=stock.filter(x=>x.id!==id);
     renderAll();
-    await dbCall(sb.from('stock').delete().eq('id',id), 'hapus stok');
+    if(!await dbCall(sb.from('stock').delete().eq('id',id), 'hapus stok')&&brg){ stock.splice(i,0,brg); renderAll(); }
   }
 }
 /* Menu aksi per barang untuk layar HP: isinya sama dengan tombol-tombol yang
@@ -3413,7 +3431,7 @@ function openStockHistoryModal(stockId){
   bPurchases().filter(p=>p.itemId===stockId).forEach(p=>{
     events.push({date:p.date, type:'masuk', qty:p.qty, ket:`Pembelian dari ${escH(p.supplier||'-')}`});
   });
-  bServices().forEach(t=>{
+  bServicesSah().forEach(t=>{
     (t.parts||[]).filter(part=>part.partId===stockId).forEach(part=>{
       events.push({date:t.date, type:'keluar', qty:-(part.qty||1), ket:`Servis ${escH(t.inv)} • ${escH(t.cust)}`});
     });
@@ -3478,7 +3496,7 @@ function openServiceModal(){
       <div id="svcSelList" class="svc-sel-list"></div></div>
       <div class="svc-f4"><div class="form-grid">
         <div><label>Biaya Jasa</label><input id="s_jasa" type="text" inputmode="numeric" value="0" oninput="formatRupiahLive(this);svcTotals()"></div>
-        <div><label>Status Awal</label><select id="s_status">${STATUSES.map(x=>`<option>${x}</option>`).join('')}</select></div>
+        <div><label>Status Awal</label><select id="s_status">${STATUSES.filter(x=>x!=='Batal').map(x=>`<option>${x}</option>`).join('')}</select></div>
       </div>
       <div class="form-grid">
         <div><label for="s_warranty">Garansi Part</label><select id="s_warranty" onchange="const c=document.getElementById('s_warranty_c'); c.hidden=this.value!=='Custom'; if(!c.hidden) c.focus();">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select><input id="s_warranty_c" type="text" maxlength="40" placeholder="Tulis lama garansi, mis. 2 minggu" aria-label="Garansi custom" style="margin-top:8px;width:100%" hidden></div>
@@ -3522,6 +3540,17 @@ function svcQty(i,d){
   else it.qty=n;
   svcPickRender(); svcSelRender();
 }
+/* Jumlah diketik langsung (mis. 70) tanpa menekan + berkali-kali. Daftar pilihan tidak
+   digambar ulang selama mengetik supaya kolomnya tidak kehilangan fokus. */
+function svcQtyKetik(i,el,selesai){
+  const it=svcParts[i]; if(!it) return; const s=bStock().find(x=>x.id===it.id);
+  let n=Math.floor(Number(el.value));
+  if(!el.value||!(n>=1)){ if(selesai) el.value=it.qty; return; }
+  if(s&&n>s.qty){ alert('Stok '+s.name+' tinggal '+s.qty+'.'); n=s.qty; el.value=n; }
+  it.qty=n;
+  const sub=document.getElementById('svcSub_'+i); if(sub) sub.textContent=rp(it.price*it.qty);
+  svcPickRender(); svcTotals();
+}
 function svcPrice(i,el){ formatRupiahLive(el); const it=svcParts[i]; if(it){ it.price=parseRupiah(el.value); const sub=document.getElementById('svcSub_'+i); if(sub) sub.textContent=rp(it.price*it.qty); svcTotals(); } }
 function svcSelRender(){
   const box=document.getElementById('svcSelList'); if(!box) return;
@@ -3529,10 +3558,10 @@ function svcSelRender(){
   box.innerHTML=svcParts.length?svcParts.map((it,i)=>{ const s=bStock().find(x=>x.id===it.id)||{name:'?'};
     return `<div class="svc-sel-row">
       <div class="svc-sel-name"><b>${escH(s.name)}</b><span class="api-sub">Stok ${s.qty??0}</span></div>
-      <div class="svc-step" role="group" aria-label="Jumlah ${escH(s.name)}"><button type="button" onclick="svcQty(${i},-1)" aria-label="Kurangi">−</button><span>${it.qty}</span><button type="button" onclick="svcQty(${i},1)" aria-label="Tambah">+</button></div>
+      <div class="svc-step" role="group" aria-label="Jumlah ${escH(s.name)}"><button type="button" onclick="svcQty(${i},-1)" aria-label="Kurangi">−</button><input type="number" inputmode="numeric" min="1" max="${s.qty??0}" step="1" id="svcQty_${i}" value="${it.qty}" aria-label="Jumlah ${escH(s.name)}" oninput="svcQtyKetik(${i},this)" onchange="svcQtyKetik(${i},this,true)"><button type="button" onclick="svcQty(${i},1)" aria-label="Tambah">+</button></div>
       <label class="svc-price"><span>Harga</span><input type="text" inputmode="numeric" value="${fmtNum(it.price)}" aria-label="Harga jual ${escH(s.name)}" oninput="svcPrice(${i},this)"></label>
       <div class="svc-sub" id="svcSub_${i}">${rp(it.price*it.qty)}</div>
-      <button type="button" class="ar-del" onclick="svcQty(${i},-${it.qty})" aria-label="Keluarkan ${escH(s.name)}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button type="button" class="ar-del" onclick="svcQty(${i},-svcParts[${i}].qty)" aria-label="Keluarkan ${escH(s.name)}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>`; }).join(''):'<div class="svc-sel-empty">Belum ada sparepart. Ketuk barang di daftar untuk menambahkan, atau biarkan kosong kalau hanya jasa.</div>';
   svcTotals();
 }
@@ -3609,7 +3638,8 @@ async function delService(id){
   if(!(await tanya('Hapus & kembalikan stok?',{ok:'Hapus',bahaya:true})))return;
   const t=services.find(x=>x.id===id); if(!t) return;
   const idx=services.indexOf(t);
-  const back=(t.parts||[]).map(p=>({s:stock.find(x=>x.id===p.partId),q:p.qty||1})).filter(b=>b.s);
+  // Servis Batal (dengan alasan) stoknya sudah dikembalikan saat dibatalkan.
+  const back=(stokSudahKembali(t)?[]:t.parts||[]).map(p=>({s:stock.find(x=>x.id===p.partId),q:p.qty||1})).filter(b=>b.s);
   back.forEach(b=>{ b.s.qty+=b.q; });
   services=services.filter(x=>x.id!==id);
   renderAll();
@@ -3622,14 +3652,49 @@ async function delService(id){
 
 function changeStatus(id){
   const t=services.find(x=>x.id===id);
-  const opts=STATUSES.map(x=>`<button class="btn btn-sm ${stClass[x]}" style="margin:4px" onclick="setStatus('${id}','${x}')">${x}</button>`).join('');
+  const opts=STATUSES.map(x=>`<button class="btn btn-sm ${stClass[x]}" style="margin:4px" onclick="${x==='Batal'&&t.status!=='Batal'?`konfirmBatal('${id}')`:`setStatus('${id}','${x}')`}">${x}</button>`).join('');
   showModal(`<h3>Ubah Status: ${escH(t.inv)}</h3><p style="color:var(--gray);margin-bottom:16px">${escH(t.cust)} • ${escH(t.device)}</p>${opts}<div style="margin-top:16px"><button class="btn btn-gray" onclick="closeModal()">Tutup</button></div>`);
 }
-async function setStatus(id,st){
-  const t=services.find(x=>x.id===id);
-  t.status=st;
+/* Batal dengan alasan: stoknya dikembalikan. Batal lama tanpa alasan (sebelum fitur ini)
+   stoknya belum pernah dikembalikan, jadi diperlakukan seperti transaksi biasa saat diaktifkan/dihapus. */
+const stokSudahKembali=t=>t.status==='Batal'&&!!t.cancelReason;
+function konfirmBatal(id){
+  const t=services.find(x=>x.id===id); if(!t) return;
+  const kembali=(t.parts||[]).filter(p=>stock.some(s=>s.id===p.partId));
+  showModal(`<h3>Batalkan ${escH(t.inv)}?</h3>
+    <p style="color:var(--gray);margin-bottom:12px">Transaksi tidak lagi dihitung di omzet, profit, dan piutang.</p>
+    <p style="margin-bottom:12px">${kembali.length?'Stok yang dikembalikan:':'Tidak ada stok yang dikembalikan.'}</p>
+    ${kembali.length?`<ul style="margin:0 0 12px 18px">${kembali.map(p=>`<li>${escH(p.partName)} × ${p.qty||1}</li>`).join('')}</ul>`:''}
+    <label for="batalAlasan">Alasan pembatalan</label><textarea id="batalAlasan" rows="3" maxlength="300" placeholder="Contoh: pelanggan tidak jadi servis"></textarea>
+    <div class="flex-row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-gray" onclick="closeModal()">Kembali</button><button class="btn btn-red" onclick="simpanBatal('${id}')">Batalkan Transaksi</button></div>`);
+  setTimeout(()=>{ const a=document.getElementById('batalAlasan'); if(a) a.focus(); },50);
+}
+function simpanBatal(id){
+  const a=document.getElementById('batalAlasan'), alasan=(a&&a.value||'').trim();
+  if(!alasan){ alert('Isi alasan pembatalan dulu.'); if(a) a.focus(); return; }
+  return setStatus(id,'Batal',alasan);
+}
+async function setStatus(id,st,alasan=''){
+  const t=services.find(x=>x.id===id); const lama=t.status, alasanLama=t.cancelReason||'';
+  if(lama===st){ closeModal(); return; }
+  /* Masuk ke Batal: sparepart yang memotong Data Stok dikembalikan. Keluar dari Batal:
+     dipotong lagi. Part tanpa barang di Data Stok (servis tanpa part, impor Kelola) tidak menggerakkan stok. */
+  const arah = st==='Batal' ? (alasan?1:0) : stokSudahKembali(t) ? -1 : 0;
+  const gerak=new Map();
+  if(arah) (t.parts||[]).forEach(p=>{ const s=stock.find(x=>x.id===p.partId); if(s) gerak.set(s,(gerak.get(s)||0)+(p.qty||1)*arah); });
+  for(const [s,q] of gerak) if(s.qty+q<0){ alert('Stok '+s.name+' tidak cukup untuk mengaktifkan lagi transaksi ini. Tersisa '+s.qty); return; }
+  const upd={status:st};
+  if(st==='Batal'&&alasan) upd.cancel_reason=alasan; else if(alasanLama) upd.cancel_reason=null;
+  t.status=st; t.cancelReason=st==='Batal'?alasan:''; gerak.forEach((q,s)=>{ s.qty+=q; });
   closeModal(); renderAll();
-  await dbCall(sb.from('services').update({status:st}).eq('id',id), 'ubah status servis');
+  const batalkan=()=>{ t.status=lama; t.cancelReason=alasanLama; gerak.forEach((q,s)=>{ s.qty-=q; }); renderAll(); };
+  if(DEMO_MODE) return;
+  /* Hanya berlaku kalau status di server masih sama dengan yang terlihat di sini: dua perangkat
+     yang membatalkan transaksi yang sama tidak mengembalikan stok dua kali. */
+  const {data,error}=await sb.from('services').update(upd).eq('id',id).eq('status',lama).select('id');
+  if(error){ console.error('ubah status servis',error); alert('Gagal sinkron ke server (ubah status servis): '+error.message); batalkan(); return; }
+  if(!data||!data.length){ batalkan(); alert('Status transaksi ini baru saja diubah di perangkat lain. Data dimuat ulang, coba lagi.'); segarkanData(); return; }
+  await Promise.all([...gerak].map(([s,q])=>dbUbahStok(s, q, arah>0?'kembalikan stok servis batal':'potong stok servis')));
 }
 
 /* Servis dengan banyak sparepart bikin satu baris tabel jadi berkali lipat tinggi baris
@@ -3659,7 +3724,7 @@ function renderTransaksi(q=''){
   let rows=list.map(t=>`<tr>
     <td class="td-head" data-l=""><b>${escH(t.inv)}</b><br><span style="color:var(--gray);font-size:12px">${t.date}${jamDari(t)?' · '+jamDari(t):''}</span></td>
     <td data-l="Customer"><span><b>${escH(t.cust)}</b><br><span style="color:var(--gray);font-size:12px">${escH(t.device)}</span></span></td>
-    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}</span></td>
+    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}${t.status==='Batal'&&t.cancelReason?`<br><span class="svc-meta" style="color:var(--red-t)">Batal: ${escH(t.cancelReason)}</span>`:''}</span></td>
     <td data-l="Total">${rp(t.revenue)}${showProfit?`<span class="tp-sub green">${rp(t.revenue-t.cogs)}</span>`:''}</td>
     <td data-l="Profit">${showProfit?`<b class="green">${rp(t.revenue-t.cogs)}</b>`:'<span style="color:var(--gray)">-</span>'}</td>
     <td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('service','${t.id}')">${badgeBayar(t)}</button></td>
@@ -3946,7 +4011,7 @@ function renderAuditWork(){
       <div class="ar-name"><b>${escH(s.name)}</b><span class="api-sub">${auditSub(s)}</span></div>
       <input type="number" inputmode="numeric" min="0" step="1" class="audit-phys" id="audit_${s.id}" value="${auditPhysOf(s)}" aria-label="Stok fisik ${escH(s.name)}" oninput="auditPhysChanged('${s.id}')">
       <button type="button" class="ar-del" onclick="auditRemove('${s.id}')" aria-label="Keluarkan ${escH(s.name)} dari audit"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
-    </div>`).join(''):'<div class="audit-work-empty">Pilih barang di sebelah kiri.</div>';
+    </div>`).join(''):'<div class="audit-work-empty">Pilih barang dari daftar.</div>';
   auditUpdateFoot();
 }
 function auditUpdateFoot(){
@@ -4114,9 +4179,9 @@ function openTransferModal(){
 function tfRender(){
   const q=(document.getElementById('tf_cari').value||'').trim().toLowerCase();
   const list=bStock().filter(s=>s.qty>0&&(!q||[s.name,s.sku].some(t=>String(t||'').toLowerCase().includes(q)))).slice(0,100);
-  document.getElementById('tf_list').innerHTML=list.length?list.map(s=>`<div class="flex-row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line,#eee)">
-      <span><b>${escH(s.name)}</b><div class="sub-line">Stok ${s.qty}${s.sku?' · '+escH(s.sku):''}</div></span>
-      <input type="number" min="0" max="${s.qty}" step="1" inputmode="numeric" style="width:80px" aria-label="Jumlah transfer ${escH(s.name)}" value="${tfQty[s.id]||''}" data-id="${escH(s.id)}" oninput="tfQty[this.dataset.id]=this.value;tfSum()"></div>`).join(''):'<div class="empty">Tidak ada barang berstok yang cocok.</div>';
+  document.getElementById('tf_list').innerHTML=list.length?list.map(s=>`<div class="flex-row" style="justify-content:space-between;flex-wrap:nowrap;padding:6px 0;border-bottom:1px solid var(--border)">
+      <span style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(s.name)}</b><div class="sub-line">Stok ${s.qty}${s.sku?' · '+escH(s.sku):''}</div></span>
+      <input type="number" min="0" max="${s.qty}" step="1" inputmode="numeric" placeholder="0" style="width:72px;flex-shrink:0;margin:0;text-align:center" aria-label="Jumlah transfer ${escH(s.name)}" value="${tfQty[s.id]||''}" data-id="${escH(s.id)}" oninput="tfQty[this.dataset.id]=this.value;tfSum()"></div>`).join(''):'<div class="empty">Tidak ada barang berstok yang cocok.</div>';
   tfSum();
 }
 function tfSum(){ const n=Object.values(tfQty).filter(v=>Number(v)>0); document.getElementById('tf_sum').textContent=n.length?`${n.length} barang, ${n.reduce((a,v)=>a+Number(v),0)} unit`:''; }
@@ -4256,7 +4321,7 @@ function pbRenderPick(){
 function pbRenderWork(){
   const el=document.getElementById('pbWork');
   const items=pbState.items;
-  if(!items.length) el.innerHTML='<div class="audit-work-empty">Pilih barang di panel kiri, atau tambahkan barang baru, untuk mencatat stok masuk.</div>';
+  if(!items.length) el.innerHTML='<div class="audit-work-empty">Pilih barang dari daftar, atau tambahkan barang baru, untuk mencatat stok masuk.</div>';
   else el.innerHTML=`<div style="overflow-x:auto"><table><thead><tr><th>Barang</th><th class="num">Qty</th><th class="num">Modal/unit</th><th class="num">Subtotal</th><th><span class="sr-only">Hapus</span></th></tr></thead><tbody>${items.map((it,i)=>{
     const s=pbStockOf(it);
     return `<tr><td class="audit-row-name"><b>${escH(pbNameOf(it))}</b>${it.kind==='new'?'<span class="audit-muted" style="display:block">Barang baru'+(it.sku?' / '+escH(it.sku):'')+'</span>':`<span class="audit-muted" style="display:block">Stok ${s?s.qty:0}</span>`}</td>
@@ -4458,9 +4523,9 @@ async function saveExpense(id){
 }
 async function delExpense(id){
   if((await tanya('Hapus?',{ok:'Hapus',bahaya:true}))){
-    expenses=expenses.filter(x=>x.id!==id);
+    const i=expenses.findIndex(x=>x.id===id), ex=expenses[i]; expenses=expenses.filter(x=>x.id!==id);
     renderAll();
-    await dbCall(sb.from('expenses').delete().eq('id',id), 'hapus pengeluaran');
+    if(!await dbCall(sb.from('expenses').delete().eq('id',id), 'hapus pengeluaran')&&ex){ expenses.splice(i,0,ex); renderAll(); }
   }
 }
 /* ============ MANAJEMEN GOED (pembagian gaji) ============ */
@@ -5133,7 +5198,7 @@ function fmtDateShort(dateStr){
   return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
 }
 function calcStats(start,end){
-  const sv=start?bServices().filter(s=>s.date>=start && s.date<=end):bServices();
+  const sv=start?bServicesSah().filter(s=>s.date>=start && s.date<=end):bServicesSah();
   const ex=start?bExpenses().filter(e=>e.date>=start && e.date<=end):bExpenses();
   const pu=bPurchases(),sk=bStock();
   const revenue=sv.reduce((a,s)=>a+s.revenue,0),cogs=sv.reduce((a,s)=>a+s.cogs,0);
@@ -5142,7 +5207,7 @@ function calcStats(start,end){
   return {revenue,cogs,grossProfit,totalExpense,netProfit,stockValue,totalPurchase,serviceCount:sv.length};
 }
 function calcPaymentBreakdown(start,end){
-  const sv=bServices().filter(s=>s.date>=start && s.date<=end);
+  const sv=bServicesSah().filter(s=>s.date>=start && s.date<=end);
   const byMethod={};
   sv.forEach(s=>{ const ps=s.payments&&s.payments.length>1?s.payments:[{method:s.paymentMethod||'Cash',amount:1}]; const tot=ps.reduce((a,p)=>a+(p.amount||0),0)||1; ps.forEach(p=>{ byMethod[p.method]=(byMethod[p.method]||0)+Math.round(s.revenue*(p.amount||0)/tot); }); });
   return byMethod;
@@ -5291,7 +5356,7 @@ function renderDashboard(){
   const isOwner=currentUser.role==='owner';
   const showProfit=isOwner||canAccess('lihat_profit');
   const showModal_cost=isOwner||canAccess('lihat_modal');
-  const sv=bServices().filter(s=>s.date>=start && s.date<=end);
+  const sv=bServicesSah().filter(s=>s.date>=start && s.date<=end);
   const ex=bExpenses().filter(e=>e.date>=start && e.date<=end);
   const sk=bStock();
   const inProgress=bServices().filter(s=>s.status==='Antri'||s.status==='Proses').length;
@@ -5368,7 +5433,7 @@ function renderDashboard(){
 
 /* ============ AI REVIEW ============ */
 function generateAIReview(){
-  const st=calcStats(),sv=bServices(),ex=bExpenses(),sk=bStock();
+  const st=calcStats(),sv=bServicesSah(),ex=bExpenses(),sk=bStock();
   const margin=st.revenue?st.grossProfit/st.revenue*100:0,netMargin=st.revenue?st.netProfit/st.revenue*100:0;
   const low=sk.filter(s=>s.qty<=s.min),dead=sk.filter(s=>s.qty>s.min*3),avgTrx=st.serviceCount?st.revenue/st.serviceCount:0;
   const partMap={}; sv.forEach(s=>{ if(s.partName)partMap[s.partName]=(partMap[s.partName]||0)+1; });
@@ -5450,7 +5515,7 @@ function generateAIReview(){
     </ul></div>
     <div class="ai-section"><span class="ai-tag" style="background:var(--orange)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>Peluang Penjualan Tambahan</span><ul>${sales.map(s=>`<li>${s}</li>`).join('')}</ul></div>
     <div class="ai-section"><span class="ai-tag" style="background:#5B6B8C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>Ide Konten Promosi</span><ul>${content.map(c=>`<li>${c}</li>`).join('')}</ul></div>
-    <div style="font-size:12px;color:var(--gray);margin-top:10px;border-top:1px solid #eee;padding-top:12px">Review otomatis per ${todayStr()} untuk cabang ${escH(branchName(currentBranch))}. Saran dihasilkan dari pola data transaksi, bukan analisis pasar eksternal.</div>
+    <div style="font-size:12px;color:var(--gray);margin-top:10px;border-top:1px solid var(--border);padding-top:12px">Review otomatis per ${todayStr()} untuk cabang ${escH(branchName(currentBranch))}. Saran dihasilkan dari pola data transaksi, bukan analisis pasar eksternal.</div>
   </div>`;
 }
 
@@ -5483,15 +5548,17 @@ function openPayServiceModal(id){
   showModal(`<h3>Catat Pembayaran: ${escH(t.inv)}</h3>
     <p style="color:var(--gray);margin-bottom:12px">${escH(t.cust)} • Sisa piutang: <b class="red">${rp(sisa)}</b></p>
     <label>Jumlah Dibayar</label><input id="pay_amount" type="text" inputmode="numeric" value="${fmtNum(sisa)}" oninput="formatRupiahLive(this)">
+    <label>Metode Pembayaran</label>${pilihMetodeHtml('payM', rincianBayar(t).length===1?t.paymentMethod||'Cash':'Cash')}
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn btn-green" onclick="savePayService('${id}')">Simpan</button></div>`);
 }
 async function savePayService(id){
   const amount=valRp('pay_amount');
   if(amount<=0){alert('Jumlah harus > 0');return;}
-  const t=services.find(x=>x.id===id); const lama=t.paidAmount||0;
-  t.paidAmount=Math.min(lama+amount, t.revenue);
+  const t=services.find(x=>x.id===id); const lama={paidAmount:t.paidAmount, paymentMethod:t.paymentMethod, payments:t.payments};
+  const baru=Math.min((t.paidAmount||0)+amount, t.revenue);
+  Object.assign(t, tambahBayar(t, metodeDipilih('payM'), baru-(t.paidAmount||0)), {paidAmount:baru});
   closeModal(); renderAll();
-  if(!await dbCall(sb.from('services').update({paid_amount:t.paidAmount}).eq('id',id), 'catat pembayaran piutang')){ t.paidAmount=lama; renderAll(); }
+  if(!await dbCall(sb.from('services').update({paid_amount:t.paidAmount, payment_method:t.paymentMethod, payments:t.payments}).eq('id',id), 'catat pembayaran piutang')){ Object.assign(t,lama); renderAll(); }
 }
 function openPayPurchaseModal(id){
   const p=purchases.find(x=>x.id===id);
@@ -5542,7 +5609,7 @@ async function delActivity(id){
 function renderActivity(){
   const list=bActivity();
   if(!list.length){ document.getElementById('activityTable').innerHTML='<div class="empty">Belum ada catatan. Tulis catatan hari ini di kolom atas, lalu simpan.</div>'; return; }
-  document.getElementById('activityTable').innerHTML = list.map(a=>`<div style="border-bottom:1px solid #eee;padding:12px 0">
+  document.getElementById('activityTable').innerHTML = list.map(a=>`<div style="border-bottom:1px solid var(--border);padding:12px 0">
     <div class="flex-row" style="justify-content:space-between">
       <b>${a.date}</b> <span style="color:var(--gray);font-size:12px">oleh ${escH(a.author)}</span>
       ${currentUser.role==='owner'?`<button class="btn btn-sm btn-red" onclick="delActivity('${a.id}')">Hapus</button>`:''}
@@ -5577,7 +5644,7 @@ function getDateRange(period){
 }
 
 function calcLabaRugi(start,end){
-  const sv=bServices().filter(s=>s.date>=start && s.date<=end);
+  const sv=bServicesSah().filter(s=>s.date>=start && s.date<=end);
   const ex=bExpenses().filter(e=>e.date>=start && e.date<=end);
   const revenue=sv.reduce((a,s)=>a+s.revenue,0);
   const cogs=sv.reduce((a,s)=>a+s.cogs,0);
@@ -5600,7 +5667,7 @@ function tambahMetode(map,metode,jumlah){
 }
 const urutMetode=map=>Object.values(map).filter(x=>x.jumlah).sort((a,b)=>b.jumlah-a.jumlah);
 function calcArusKas(start,end){
-  const sv=bServices().filter(s=>s.date>=start && s.date<=end);
+  const sv=bServicesSah().filter(s=>s.date>=start && s.date<=end);
   const pu=bPurchases().filter(p=>p.date>=start && p.date<=end);
   const ex=bExpenses().filter(e=>e.date>=start && e.date<=end);
   const kasMasuk=sv.reduce((a,s)=>a+(s.paidAmount||0),0);
@@ -5612,7 +5679,7 @@ function calcArusKas(start,end){
 }
 
 function calcNeraca(){
-  const svAll=bServices(), puAll=bPurchases(), exAll=bExpenses();
+  const svAll=bServicesSah(), puAll=bPurchases(), exAll=bExpenses();
   const kasMasukAll=svAll.reduce((a,s)=>a+(s.paidAmount||0),0);
   const kasKeluarAll=exAll.reduce((a,e)=>a+e.amount,0)+puAll.reduce((a,p)=>a+(p.paidAmount||0),0);
   const kas=kasMasukAll-kasKeluarAll;
@@ -5631,7 +5698,7 @@ function getMonthlyTrend(){
     const d=new Date(now.getFullYear(),now.getMonth()-i,1);
     months.push({label:d.toLocaleDateString('id-ID',{month:'short',year:'2-digit'}), monthStr:localDateStr(d).slice(0,7)});
   }
-  const revenueData=months.map(m=>bServices().filter(s=>s.date.startsWith(m.monthStr)).reduce((a,s)=>a+s.revenue,0));
+  const revenueData=months.map(m=>bServicesSah().filter(s=>s.date.startsWith(m.monthStr)).reduce((a,s)=>a+s.revenue,0));
   const expenseData=months.map(m=>bExpenses().filter(e=>e.date.startsWith(m.monthStr)).reduce((a,e)=>a+e.amount,0));
   return {labels:months.map(m=>m.label), revenueData, expenseData};
 }
@@ -5647,7 +5714,7 @@ function lapStokData(start,end){
   // Barang di Data Stok tanpa id terhubung tetap dicocokkan lewat nama.
   bStock().forEach(s=>{ const r=row(s.id,s.name); m.set(kunciNama(s.name),r); });
   bPurchases().forEach(p=>{ if(!inP(p.date)) return; const r=row(p.itemId,p.itemName); if(r) r.masuk+=+p.qty||0; });
-  bServices().forEach(t=>{ if(!inP(t.date)) return;
+  bServicesSah().forEach(t=>{ if(!inP(t.date)) return;
     // Data lama menyimpan satu part di partName (parts kosong), sama seperti di Riwayat.
     const parts=(t.parts&&t.parts.length)?t.parts:(t.partName?[{partId:'',partName:t.partName,partCost:t.partCost,partPrice:t.partPrice,qty:1}]:[]);
     parts.forEach(p=>{ const r=row(p.partId,p.partName); if(!r) return; const q=+p.qty||1; r.keluar+=q; r.profit+=((+p.partPrice||0)-(+p.partCost||0))*q; }); });
@@ -5662,7 +5729,7 @@ function renderLapRincian(start,end){
   el('lapStokMeta').textContent=`${stok.length} barang bergerak · ${semua.length} jenis di Data Stok · ${semua.reduce((a,s)=>a+(+s.qty||0),0).toLocaleString('id-ID')} unit`;
   el('lapStokTable').innerHTML=tabel(['Barang','Masuk','Keluar','Selisih Audit','Profit','Sisa'],stok.map(r=>`<tr>${sel('',escH(r.nama))}${sel('Masuk',r.masuk,1)}${sel('Keluar',r.keluar,1)}${sel('Selisih Audit',(r.audit>0?'+':'')+r.audit,1)}${sel('Profit',rp(r.profit),1)}${sel('Sisa',r.stok?r.stok.qty:'-',1)}</tr>`));
   const pel=new Map();
-  bServices().forEach(t=>{ if(t.date<start||t.date>end) return; const k=kunciNama(t.cust)||'UMUM';
+  bServicesSah().forEach(t=>{ if(t.date<start||t.date>end) return; const k=kunciNama(t.cust)||'UMUM';
     const p=pel.get(k)||pel.set(k,{nama:String(t.cust||'Umum').trim(),hp:'',n:0,jual:0,profit:0}).get(k);
     p.n++; p.jual+=+t.revenue||0; p.profit+=(+t.revenue||0)-(+t.cogs||0); if(t.phone&&!p.hp) p.hp=t.phone; });
   const pl=[...pel.values()].sort((a,b)=>b.jual-a.jual);
@@ -5689,10 +5756,10 @@ function renderLaporanKeuangan(){
   document.getElementById('labaRugiTable').innerHTML = `<table>
     <tr><td>Pendapatan</td><td style="text-align:right">${rp(lr.revenue)}</td></tr>
     <tr><td>HPP (Modal Sparepart)</td><td style="text-align:right">(${rp(lr.cogs)})</td></tr>
-    <tr style="border-top:1px solid #ddd;font-weight:700"><td>Laba Kotor</td><td style="text-align:right">${rp(lr.grossProfit)}</td></tr>
+    <tr style="border-top:1px solid var(--border-strong);font-weight:700"><td>Laba Kotor</td><td style="text-align:right">${rp(lr.grossProfit)}</td></tr>
     ${Object.entries(lr.expenseByCategory).map(([k,v])=>`<tr><td style="padding-left:20px;color:var(--gray)">${escH(k)}</td><td style="text-align:right;color:var(--gray)">(${rp(v)})</td></tr>`).join('')}
     <tr><td>Total Beban Operasional</td><td style="text-align:right">(${rp(lr.totalExpense)})</td></tr>
-    <tr style="border-top:1px solid #ddd;font-weight:700"><td>Laba Bersih</td><td style="text-align:right;color:${lr.netProfit>=0?'var(--green-t)':'var(--red-t)'}">${rp(lr.netProfit)}</td></tr>
+    <tr style="border-top:1px solid var(--border-strong);font-weight:700"><td>Laba Bersih</td><td style="text-align:right;color:${lr.netProfit>=0?'var(--green-t)':'var(--red-t)'}">${rp(lr.netProfit)}</td></tr>
   </table>`;
 
   document.getElementById('arusKasTable').innerHTML = `<table>
@@ -5700,7 +5767,7 @@ function renderLaporanKeuangan(){
     ${ak.kasMasukMetode.map(m=>`<tr><td style="padding-left:20px;color:var(--gray)">${escH(m.nama)}</td><td style="text-align:right;color:var(--gray)">${rp(m.jumlah)}</td></tr>`).join('')}
     <tr><td>Kas Keluar - Beban Operasional</td><td style="text-align:right">(${rp(ak.kasKeluarBeban)})</td></tr>
     <tr><td>Kas Keluar - Pembelian Stok</td><td style="text-align:right">(${rp(ak.kasKeluarPembelian)})</td></tr>
-    <tr style="border-top:1px solid #ddd;font-weight:700"><td>Arus Kas Bersih</td><td style="text-align:right;color:${ak.kasBersih>=0?'var(--green-t)':'var(--red-t)'}">${rp(ak.kasBersih)}</td></tr>
+    <tr style="border-top:1px solid var(--border-strong);font-weight:700"><td>Arus Kas Bersih</td><td style="text-align:right;color:${ak.kasBersih>=0?'var(--green-t)':'var(--red-t)'}">${rp(ak.kasBersih)}</td></tr>
   </table>`;
 
   document.getElementById('neracaTable').innerHTML = `<table>
@@ -5708,7 +5775,7 @@ function renderLaporanKeuangan(){
     <tr><td style="padding-left:20px">Kas</td><td style="text-align:right">${rp(nc.kas)}</td></tr>
     <tr><td style="padding-left:20px">Nilai Stok</td><td style="text-align:right">${rp(nc.nilaiStok)}</td></tr>
     <tr><td style="padding-left:20px">Piutang</td><td style="text-align:right">${rp(nc.piutang)}</td></tr>
-    <tr style="border-top:1px solid #ddd;font-weight:700"><td>Total Aset</td><td style="text-align:right">${rp(nc.totalAset)}</td></tr>
+    <tr style="border-top:1px solid var(--border-strong);font-weight:700"><td>Total Aset</td><td style="text-align:right">${rp(nc.totalAset)}</td></tr>
     <tr style="font-weight:700"><td colspan="2" style="padding-top:10px">KEWAJIBAN &amp; MODAL</td></tr>
     <tr><td style="padding-left:20px">Utang Supplier</td><td style="text-align:right">${rp(nc.utang)}</td></tr>
     <tr><td style="padding-left:20px">Modal / Ekuitas</td><td style="text-align:right">${rp(nc.modal)}</td></tr>
@@ -5803,7 +5870,7 @@ function lapBuckets(start,end,group){
   const keyOf=d=>group==='bulan'?String(d).slice(0,7):d;
   const map=new Map(lapEnumerate(start,end,group).map(k=>[k,{key:k,penjualan:0,masuk:0,beli:0,keluar:0,kotor:0,metode:{},metodeJual:{}}]));
   const inRange=d=>d>=start&&d<=end;
-  bServices().forEach(s=>{ const b=inRange(s.date)&&map.get(keyOf(s.date)); if(b){ b.penjualan+=s.revenue||0; b.masuk+=s.paidAmount||0; bagiMetode(b.metode,s,s.paidAmount||0); bagiMetode(b.metodeJual,s,s.revenue||0); b.kotor+=(s.revenue||0)-(s.cogs||0); } });
+  bServicesSah().forEach(s=>{ const b=inRange(s.date)&&map.get(keyOf(s.date)); if(b){ b.penjualan+=s.revenue||0; b.masuk+=s.paidAmount||0; bagiMetode(b.metode,s,s.paidAmount||0); bagiMetode(b.metodeJual,s,s.revenue||0); b.kotor+=(s.revenue||0)-(s.cogs||0); } });
   bPurchases().forEach(p=>{ const b=inRange(p.date)&&map.get(keyOf(p.date)); if(b) b.beli+=p.total||0; });
   bExpenses().forEach(x=>{ const b=inRange(x.date)&&map.get(keyOf(x.date)); if(b) b.keluar+=x.amount||0; });
   return [...map.values()].map(b=>({...b,profit:b.kotor-b.keluar}));
@@ -5856,7 +5923,7 @@ function renderLapOverview(period,start,end,nc){
   lapChartInstance=new Chart(document.getElementById('lapChart').getContext('2d'),{
     type:'bar',
     data:{labels:rows.map(b=>short(b.key)),datasets:[
-      ds('Total Penjualan','penjualan','#0F6E56'),ds('Uang Masuk','masuk','#5B6B8C'),ds('Total Pembelian','beli','#B8863D'),ds('Pengeluaran','keluar','#A83E3E'),ds('Profit Bersih','profit','#1E2A32')
+      ds('Total Penjualan','penjualan','#0F6E56'),ds('Uang Masuk','masuk','#5B6B8C'),ds('Total Pembelian','beli','#B8863D'),ds('Pengeluaran','keluar','#A83E3E'),ds('Profit Bersih','profit',css.getPropertyValue('--text').trim()||'#1E2A32')
     ]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       /* di layar sentuh, ketukan pada grafik menampilkan rincian hari itu */
@@ -6073,7 +6140,7 @@ function riwBuild(){
   const ev=[];
   bServices().forEach(t=>{
     const parts=(t.parts&&t.parts.length)?t.parts:(t.partName?[{partName:t.partName,partCost:t.partCost||0,partPrice:t.partPrice||0,qty:1}]:[]);
-    ev.push({key:'s:'+t.id,id:t.id,type:'servis',date:t.date,pay:riwPayKind(t.revenue,t.paidAmount),method:t.paymentMethod||'',buyer:t.cust||'',vendor:'',
+    ev.push({key:'s:'+t.id,id:t.id,type:'servis',date:t.date,pay:t.status==='Batal'?'batal':riwPayKind(t.revenue,t.paidAmount),method:t.paymentMethod||'',buyer:t.cust||'',vendor:'',
       count:parts.length,qty:parts.reduce((a,p)=>a+(p.qty||1),0),total:t.revenue||0,rec:t,parts,ref:t.inv||'',
       hay:[t.inv,t.cust,t.phone,t.device,t.issue,...parts.map(p=>p.partName)]});
   });
@@ -6143,14 +6210,14 @@ function renderRiwayat(){
   const shown=ev.slice(0,riwLimit);
   list.innerHTML=shown.map(e=>{
     const on=e.key===riwSel;
-    const badge=e.pay==='lunas'?'<span class="riw-badge ok">Lunas</span>':e.pay==='belum'?'<span class="riw-badge warn">Belum Lunas</span>':'';
+    const badge=e.pay==='lunas'?'<span class="riw-badge ok">Lunas</span>':e.pay==='belum'?'<span class="riw-badge warn">Belum Lunas</span>':e.pay==='batal'?'<span class="riw-badge batal">Dibatalkan</span>':'';
     const who=e.type==='servis'?e.buyer:e.type==='masuk'?e.vendor:e.ref;
     const label=e.type==='audit'?`${e.count} Barang`:`${e.count} Barang`;
     const second=e.type==='audit'?`${e.qty} selisih`:String(e.qty);
     return `<button type="button" class="riw-item${on?' sel':''}" role="option" aria-selected="${on}" data-k="${escH(e.key)}" onclick="riwPick(this.dataset.k)">
       <div class="riw-row1"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><span class="riw-title">${e.title||RIW_TITLE[e.type]}</span>${badge}<span class="riw-when">${riwDate(e.date)}${jamTrx(e.rec)?` <span class="riw-jam">${jamTrx(e.rec)}</span>`:''}</span></div>
       <div class="riw-row2"><span>${label}</span><span class="sep"></span><span>${second}</span><span class="sep"></span><span class="who">${escH(who||'-')}</span>${e.type==='servis'&&e.ref?`<span class="aside">${escH(e.ref)}</span>`:''}</div>
-      <span class="riw-val ${e.type==='servis'?'neg':e.type==='masuk'?'pos':'mid'}">${e.type==='servis'?'-':e.type==='masuk'?'+':''}${e.qty}</span></button>`;
+      ${e.type==='servis'&&stokSudahKembali(e.rec)?'<span class="riw-val mid" title="Stok sudah dikembalikan">0</span>':`<span class="riw-val ${e.type==='servis'?'neg':e.type==='masuk'?'pos':'mid'}">${e.type==='servis'?'-':e.type==='masuk'?'+':''}${e.qty}</span>`}</button>`;
   }).join('')+(ev.length>shown.length?`<div style="padding:12px 16px"><button class="btn btn-tool btn-sm" onclick="riwLimit+=RIW_STEP;renderRiwayat()">Tampilkan lebih banyak (${ev.length-shown.length})</button></div>`:'');
   detail.innerHTML=riwDetailHTML(ev.find(e=>e.key===riwSel));
 }
@@ -6171,7 +6238,7 @@ function riwDetailHTML(e){
   const IC_TRASH='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--red-t)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V3h6v3"/></svg>';
   const IC_STATUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg>';
   const kv=(k,v)=>`<div class="riw-d-kv"><span class="dim">${k}</span><span>${v}</span></div>`;
-  const payBadge=e.pay==='lunas'?'<span class="riw-badge ok">Lunas</span>':e.pay==='belum'?'<span class="riw-badge warn">Belum Lunas</span>':'';
+  const payBadge=e.pay==='lunas'?'<span class="riw-badge ok">Lunas</span>':e.pay==='belum'?'<span class="riw-badge warn">Belum Lunas</span>':e.pay==='batal'?'<span class="riw-badge batal">Dibatalkan</span>':'';
   const head=(tools)=>`<div class="riw-d-head"><span class="riw-ico i-${e.type}">${RIW_IC[e.type]}</span><h3>${e.title||RIW_TITLE[e.type]}</h3>${payBadge}<span class="riw-when" style="margin-left:0">${riwDate(e.date)}${jamTrx(e.rec)?' '+jamTrx(e.rec):''}</span><div class="riw-d-tools">${tools}</div></div>`;
 
   if(e.type==='servis'){
@@ -6187,7 +6254,7 @@ function riwDetailHTML(e){
       <div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(paid)}</b></span>${canPay?`<a role="button" tabindex="0" onclick="riwAfterAction();openPayServiceModal('${t.id}')" onkeydown="if(event.key==='Enter')this.click()">Kelola Pembayaran</a>`:''}</div>
       <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th><th class="num">Harga</th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="dim">Tanpa sparepart, hanya jasa.</td></tr>'}</tbody></table></div>
       <div class="riw-d-more"><span>Lainnya</span><button type="button" class="btn btn-tool btn-sm" onclick="printNota('${t.id}')">Nota</button></div>
-      ${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}${t.receivedBy?kv('Teknisi penerima',escH(t.receivedBy)):''}${t.workedBy?kv('Teknisi pengerja',escH(t.workedBy)):''}${kv('Garansi part',escH(t.warranty||'Tanpa garansi'))}`;
+      ${t.status==='Batal'?kv('Alasan batal',escH(t.cancelReason||'-')):''}${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}${t.receivedBy?kv('Teknisi penerima',escH(t.receivedBy)):''}${t.workedBy?kv('Teknisi pengerja',escH(t.workedBy)):''}${kv('Garansi part',escH(t.warranty||'Tanpa garansi'))}`;
   }
   if(e.type==='masuk'){
     const ps=e.items, p=e.rec, ids=ps.map(x=>x.id).join(',');
@@ -6212,7 +6279,7 @@ function downloadRiwayat(){
   if(!riwShown.length){ alert('Tidak ada data untuk diekspor'); return; }
   const showCost=currentUser.role==='owner'||canAccess('lihat_modal');
   const rows=[['Tanggal','Jenis','Referensi','Pembeli','Vendor','Metode Pembayaran','Status Bayar','Jumlah Barang','Qty / Selisih','Total']];
-  riwShown.forEach(e=>rows.push([e.date,RIW_TITLE[e.type],e.ref,e.buyer,e.vendor,e.method,e.pay==='lunas'?'Lunas':e.pay==='belum'?'Belum Lunas':'',e.count,e.qty,e.type==='audit'?'':(e.type==='masuk'&&!showCost?'':e.total)]));
+  riwShown.forEach(e=>rows.push([e.date,RIW_TITLE[e.type],e.ref,e.buyer,e.vendor,e.method,e.pay==='lunas'?'Lunas':e.pay==='belum'?'Belum Lunas':e.pay==='batal'?'Dibatalkan':'',e.count,e.qty,e.type==='audit'?'':(e.type==='masuk'&&!showCost?'':e.total)]));
   downloadCSVFile(rows, `Riwayat_${branchName(currentBranch).replace(/\s/g,'')}_${todayStr()}.csv`);
 }
 
@@ -6255,7 +6322,7 @@ function renderHome(){
   const el=document.getElementById('homeM');
   if(!el||!currentUser||window.innerWidth>900) return;
   const hide=homeHidden(), t=todayStr();
-  const sv=bServices().filter(s=>s.date===t), pu=bPurchases().filter(p=>p.date===t);
+  const sv=bServicesSah().filter(s=>s.date===t), pu=bPurchases().filter(p=>p.date===t);
   const canProfit=currentUser.role==='owner'||canAccess('lihat_profit');
   const stokMasuk=pu.reduce((a,p)=>a+(p.qty||0),0);
   const stokKeluar=sv.reduce((a,s)=>a+((s.parts&&s.parts.length)?s.parts.reduce((x,p)=>x+(p.qty||1),0):(s.partName?1:0)),0);
