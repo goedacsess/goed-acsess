@@ -663,6 +663,11 @@
   .svc-price{ margin:0; }
   .svc-price span{ display:none; }
   .svc-price input{ margin:0; text-align:right; }
+  .svc-gar{ grid-column:1/-1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .svc-gar label{ margin:0; font-size:13px; color:var(--gray); }
+  .svc-gar .cs-wrap, .svc-gar select{ flex:0 0 180px; width:180px; margin:0; }
+  .svc-gar input{ flex:1 1 140px; min-width:0; margin:0; }
+  .svc-gar input[hidden]{ display:none; }
   .svc-sub{ text-align:right; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .svc-total{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px 18px; padding:12px 0; margin:6px 0 12px; border-top:1px solid var(--border); font-size:14px; color:var(--gray); }
   .svc-total b{ color:var(--text); font-size:16px; }
@@ -676,9 +681,9 @@
   }
   @media(min-width:901px) and (max-width:1199px){
     /* Kolom form sempit: nama di baris sendiri supaya tidak patah tiga baris. */
-    .svc-sel-row{ grid-template-columns:auto minmax(0,1fr) auto 44px; grid-template-areas:"nm nm nm del" "st pr sub sub"; }
+    .svc-sel-row{ grid-template-columns:auto minmax(0,1fr) auto 44px; grid-template-areas:"nm nm nm del" "st pr sub sub" "gr gr gr gr"; }
     .svc-sel-name{ grid-area:nm; } .svc-sel-row .ar-del{ grid-area:del; justify-self:end; }
-    .svc-step{ grid-area:st; } .svc-price{ grid-area:pr; } .svc-sub{ grid-area:sub; }
+    .svc-step{ grid-area:st; } .svc-price{ grid-area:pr; } .svc-sub{ grid-area:sub; } .svc-gar{ grid-area:gr; }
   }
   @media(max-width:600px){
     .svc-filters{ grid-template-columns:minmax(0,1fr); }
@@ -1558,6 +1563,7 @@
       <div class="pb-field"><label for="pbVendor">Vendor</label><input id="pbVendor" list="pbVendorList" placeholder="Nama vendor (tidak wajib)" autocomplete="off" oninput="pbMetaChanged()"><datalist id="pbVendorList"></datalist></div>
       <div class="pb-field"><label for="pbDate">Tanggal</label><input id="pbDate" type="date" onchange="pbMetaChanged()"></div>
       <div class="pb-field pb-time"><label for="pbTime">Jam</label><input id="pbTime" type="time" onchange="pbMetaChanged()"></div>
+      <div class="pb-field"><label for="pbNote">Catatan</label><input id="pbNote" maxlength="500" placeholder="Tidak wajib" autocomplete="off" oninput="pbMetaChanged()"></div>
     </div>
     <div class="audit-layout">
       <section class="panel audit-pick" aria-labelledby="pbPickTitle">
@@ -2018,7 +2024,7 @@ function toDbService(s){ return {id:s.id, branch_id:s.branch, inv:s.inv, service
    di database yang belum dimigrasi selama fitur barunya tidak dipakai. */
 function svcTambahan(s){
   const o={}; if(s.receivedBy) o.received_by=s.receivedBy; if(s.workedBy) o.worked_by=s.workedBy;
-  if(s.warranty) o.warranty=s.warranty; if(s.payments&&s.payments.length>1) o.payments=s.payments; if(s.at) o.created_at=s.at;
+  if(s.warranty) o.warranty=s.warranty; if(s.jasaWarranty) o.warranty_jasa=s.jasaWarranty; if(s.note) o.note=s.note; if(s.payments&&s.payments.length>1) o.payments=s.payments; if(s.at) o.created_at=s.at;
   return o;
 }
 const bersihBayar=v=>Array.isArray(v)?v.filter(p=>p&&typeof p==='object').map(p=>({method:String(p.method??''),amount:Number(p.amount)||0})).filter(p=>p.method):null;
@@ -2027,12 +2033,13 @@ function bersihParts(v){
   const n=x=>Number.isFinite(Number(x))?Number(x):0;
   return (Array.isArray(v)?v:[]).filter(p=>p&&typeof p==='object').map(p=>({
     partId:String(p.partId??''), partName:String(p.partName??''), partCost:n(p.partCost), partPrice:n(p.partPrice), qty:Math.max(1,Math.round(n(p.qty)||1)),
-    ...(Number.isFinite(p.stokAwal)?{stokAwal:p.stokAwal}:{})
+    ...(Number.isFinite(p.stokAwal)?{stokAwal:p.stokAwal}:{}),
+    ...(p.warranty?{warranty:String(p.warranty)}:{})
   }));
 }
-function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, receivedBy:r.received_by||'', workedBy:r.worked_by||'', warranty:r.warranty||'', payments:bersihBayar(r.payments), cancelReason:r.cancel_reason||''}; }
-function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod, ...(p.at?{created_at:p.at}:{})}; }
-function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at}; }
+function fromDbService(r){ return {id:r.id, branch:r.branch_id, inv:r.inv, date:r.service_date, cust:r.cust, phone:r.phone, device:r.device, issue:r.issue, parts:bersihParts(r.parts), partName:r.part_name, partCost:r.part_cost, partPrice:r.part_price, jasa:r.jasa, revenue:r.revenue, cogs:r.cogs, status:r.status, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, receivedBy:r.received_by||'', workedBy:r.worked_by||'', warranty:r.warranty||'', payments:bersihBayar(r.payments), cancelReason:r.cancel_reason||'', note:r.note||'', jasaWarranty:r.warranty_jasa||''}; }
+function toDbPurchase(p){ return {id:p.id, branch_id:p.branch, purchase_date:p.date, item_id:p.itemId, item_name:p.itemName, qty:p.qty, cost:p.cost, total:p.total, supplier:p.supplier, paid_amount:p.paidAmount, payment_method:p.paymentMethod, ...(p.at?{created_at:p.at}:{}), ...(p.note?{note:p.note}:{})}; }
+function fromDbPurchase(r){ return {id:r.id, branch:r.branch_id, date:r.purchase_date, itemId:r.item_id, itemName:r.item_name, qty:r.qty, cost:r.cost, total:r.total, supplier:r.supplier, paidAmount:r.paid_amount, paymentMethod:r.payment_method, at:r.created_at, note:r.note||''}; }
 function toDbActivity(a){ return {id:a.id, branch_id:a.branch, log_date:a.date, author:a.author, note:a.note}; }
 function fromDbActivity(r){ return {id:r.id, branch:r.branch_id, date:r.log_date, author:r.author, note:r.note}; }
 function toDbFaceEnroll(f){ return {id:f.id, user_id:f.userId, descriptor:f.descriptor, ...(f.name?{name:f.name}:{})}; }
@@ -3491,6 +3498,7 @@ function openServiceModal(){
         <div><label for="s_recv">Teknisi Penerima</label><input id="s_recv" list="s_teknisiList" autocomplete="off" placeholder="Yang menerima device"></div>
         <div><label for="s_work">Teknisi Pengerja</label><input id="s_work" list="s_teknisiList" autocomplete="off" placeholder="Yang mengerjakan"></div>
       </div>
+      <label for="s_note">Catatan</label><textarea id="s_note" rows="2" maxlength="500" placeholder="Tidak wajib"></textarea>
       <datalist id="s_teknisiList">${namaTeknisi().map(n=>`<option value="${escH(n)}">`).join('')}</datalist></div>
       <div class="svc-f3"><div class="svc-sel-head"><span>Sparepart Digunakan</span><span class="audit-muted" id="svcSelCount"></span></div>
       <div id="svcSelList" class="svc-sel-list"></div></div>
@@ -3499,7 +3507,7 @@ function openServiceModal(){
         <div><label>Status Awal</label><select id="s_status">${STATUSES.filter(x=>x!=='Batal').map(x=>`<option>${x}</option>`).join('')}</select></div>
       </div>
       <div class="form-grid">
-        <div><label for="s_warranty">Garansi Part</label><select id="s_warranty" onchange="const c=document.getElementById('s_warranty_c'); c.hidden=this.value!=='Custom'; if(!c.hidden) c.focus();">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select><input id="s_warranty_c" type="text" maxlength="40" placeholder="Tulis lama garansi, mis. 2 minggu" aria-label="Garansi custom" style="margin-top:8px;width:100%" hidden></div>
+        <div><label for="s_warranty">Garansi Jasa</label><select id="s_warranty" onchange="const c=document.getElementById('s_warranty_c'); c.hidden=this.value!=='Custom'; if(!c.hidden) c.focus();">${GARANSI_OPSI.map(x=>`<option>${x}</option>`).join('')}</select><input id="s_warranty_c" type="text" maxlength="40" placeholder="Tulis lama garansi, mis. 2 minggu" aria-label="Garansi jasa custom" style="margin-top:8px;width:100%" hidden></div>
         <div><label>Status Pembayaran</label><select id="s_paystatus" onchange="document.getElementById('s_payamount_wrap').style.display=this.value==='belum'?'block':'none';splitHitung()"><option value="lunas">Lunas</option><option value="belum">Belum Lunas</option></select></div>
       </div>
       <div id="s_payamount_wrap" style="display:none"><label>Dibayar Sekarang</label><input id="s_payamount" type="text" inputmode="numeric" value="0" oninput="formatRupiahLive(this);splitHitung()"></div>
@@ -3552,6 +3560,8 @@ function svcQtyKetik(i,el,selesai){
   svcPickRender(); svcTotals();
 }
 function svcPrice(i,el){ formatRupiahLive(el); const it=svcParts[i]; if(it){ it.price=parseRupiah(el.value); const sub=document.getElementById('svcSub_'+i); if(sub) sub.textContent=rp(it.price*it.qty); svcTotals(); } }
+function svcGar(i,el){ const it=svcParts[i]; if(!it) return; it.gar=el.value; const c=el.closest('.svc-gar').querySelector('input'); c.hidden=el.value!=='Custom'; if(!c.hidden) c.focus(); }
+const garansiPart=it=>it.gar==='Custom'?(it.garC||'').trim():(!it.gar||it.gar==='Tanpa garansi'?'':it.gar);
 function svcSelRender(){
   const box=document.getElementById('svcSelList'); if(!box) return;
   document.getElementById('svcSelCount').textContent=svcParts.length?svcParts.length+' barang':'';
@@ -3562,6 +3572,7 @@ function svcSelRender(){
       <label class="svc-price"><span>Harga</span><input type="text" inputmode="numeric" value="${fmtNum(it.price)}" aria-label="Harga jual ${escH(s.name)}" oninput="svcPrice(${i},this)"></label>
       <div class="svc-sub" id="svcSub_${i}">${rp(it.price*it.qty)}</div>
       <button type="button" class="ar-del" onclick="svcQty(${i},-svcParts[${i}].qty)" aria-label="Keluarkan ${escH(s.name)}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="svc-gar"><label for="svcGar_${i}">Garansi</label><select id="svcGar_${i}" onchange="svcGar(${i},this)">${GARANSI_OPSI.map(x=>`<option${x===(it.gar||'Tanpa garansi')?' selected':''}>${x}</option>`).join('')}</select><input type="text" maxlength="40" placeholder="mis. 2 minggu" aria-label="Garansi custom ${escH(s.name)}" value="${escH(it.garC||'')}" oninput="svcParts[${i}].garC=this.value"${it.gar==='Custom'?'':' hidden'}></div>
     </div>`; }).join(''):'<div class="svc-sel-empty">Belum ada sparepart. Ketuk barang di daftar untuk menambahkan, atau biarkan kosong kalau hanya jasa.</div>';
   svcTotals();
 }
@@ -3572,6 +3583,16 @@ function svcTotals(){
   splitHitung();
 }
 
+/* Ringkasan untuk kolom warranty (daftar transaksi): satu nilai kalau jasa dan semua
+   part garansinya sama, kalau beda ditulis per item. */
+function ringkasGaransi(ps,jasaW=''){
+  const semua=[{partName:'Jasa',warranty:jasaW},...ps], g=semua.filter(p=>p.warranty);
+  if(!g.length) return '';
+  if(g.length===semua.length&&new Set(g.map(p=>p.warranty)).size===1) return g[0].warranty;
+  return g.map(p=>p.partName+' '+p.warranty).join(', ');
+}
+// Data lama: kolom warranty adalah garansi part untuk seluruh transaksi.
+const garansiLama=t=>!t.jasaWarranty&&!(t.parts||[]).some(p=>p.warranty);
 async function saveService(){
   const jasa=valRp('s_jasa');
   let partItems=[]; let totalPartPrice=0; let totalPartCost=0; let partNames=[];
@@ -3585,20 +3606,20 @@ async function saveService(){
     const alreadyRequested=pendingQty.get(partId)||0;
     if(s.qty<alreadyRequested+qty){alert('Stok '+s.name+' tidak cukup! Tersisa '+s.qty);return;}
     pendingQty.set(partId,alreadyRequested+qty);
-    rowsToApply.push({s,partId,partPrice,qty});
+    rowsToApply.push({s,partId,partPrice,qty,warranty:garansiPart(it)});
   }
   const tgl=val('s_date')||todayStr(), jam=val('s_time')||jamSekarang();
   const bayar=bacaBayar(svcDibayar()); if(!bayar) return;
   // Sebelum stok dipotong: kalau ditolak sesudahnya, stok berkurang tanpa transaksi.
   if(demoTolakTambah()) return;
-  for(const {s,partId,partPrice,qty} of rowsToApply){
+  for(const {s,partId,partPrice,qty,warranty} of rowsToApply){
     const stokAwal=s.qty;
     s.qty-=qty;
     stockUpdates.push(s);
     totalPartPrice+=partPrice*qty;
     totalPartCost+=s.cost*qty;
     partNames.push(s.name+(qty>1?' x'+qty:''));
-    partItems.push({partId,partName:s.name,partCost:s.cost,partPrice,qty,stokAwal});
+    partItems.push({partId,partName:s.name,partCost:s.cost,partPrice,qty,stokAwal,...(warranty?{warranty}:{})});
   }
   const inv='INV'+Date.now().toString().slice(-7);
   const revenue=jasa+totalPartPrice;
@@ -3615,8 +3636,10 @@ async function saveService(){
     paidAmount,
     paymentMethod:bayar.paymentMethod, payments:bayar.payments,
     receivedBy:val('s_recv').trim(), workedBy:val('s_work').trim(),
-    warranty:val('s_warranty')==='Tanpa garansi'?'':val('s_warranty')==='Custom'?val('s_warranty_c').trim():val('s_warranty')
+    jasaWarranty:garansiPart({gar:val('s_warranty'),garC:val('s_warranty_c')}),
+    note:val('s_note').trim()
   };
+  ns.warranty=ringkasGaransi(partItems,ns.jasaWarranty);
   services.unshift(ns);
   closeModal(); renderAll();
   const tersimpan = await dbCall(sb.from('services').insert(toDbService(ns)), 'simpan transaksi servis', true);
@@ -3730,7 +3753,7 @@ function renderTransaksi(q=''){
   let rows=list.map(t=>`<tr>
     <td class="td-head" data-l=""><b>${escH(t.inv)}</b><br><span style="color:var(--gray);font-size:12px">${t.date}${jamDari(t)?' · '+jamDari(t):''}</span></td>
     <td data-l="Customer"><span><b>${escH(t.cust)}</b><br><span style="color:var(--gray);font-size:12px">${escH(t.device)}</span></span></td>
-    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}${t.status==='Batal'&&t.cancelReason?`<br><span class="svc-meta" style="color:var(--red-t)">Batal: ${escH(t.cancelReason)}</span>`:''}</span></td>
+    <td data-l="Servis"><span>${escH(t.issue)}<br><span style="color:var(--gray);font-size:12px" title="${escH(t.partName||'')}">${escH(ringkasPart(t))}</span>${t.receivedBy||t.workedBy||t.warranty?`<br><span class="svc-meta">${[t.receivedBy?'Terima: '+escH(t.receivedBy):'',t.workedBy?'Kerja: '+escH(t.workedBy):'',t.warranty?'Garansi '+escH(t.warranty):''].filter(Boolean).join(' · ')}</span>`:''}${t.status==='Batal'&&t.cancelReason?`<br><span class="svc-meta" style="color:var(--red-t)">Batal: ${escH(t.cancelReason)}</span>`:''}${t.note?`<br><span class="svc-meta">Catatan: ${escH(t.note)}</span>`:''}</span></td>
     <td data-l="Total">${rp(t.revenue)}${showProfit?`<span class="tp-sub green">${rp(t.revenue-t.cogs)}</span>`:''}</td>
     <td data-l="Profit">${showProfit?`<b class="green">${rp(t.revenue-t.cogs)}</b>`:'<span style="color:var(--gray)">-</span>'}</td>
     <td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('service','${t.id}')">${badgeBayar(t)}</button></td>
@@ -3754,8 +3777,8 @@ const isNativeApp=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&wi
 const capPlugin=n=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n];
 function notaData(t){
   const b=branches.find(x=>x.id===t.branch)||{};
-  const items=[[t.issue||'Servis', t.jasa||0]];
-  if(t.parts&&t.parts.length) t.parts.forEach(p=>items.push([p.partName+((p.qty||1)>1?' x'+p.qty:''), (p.partPrice||0)*(p.qty||1)]));
+  const items=[[(t.issue||'Servis')+(t.jasaWarranty?' (garansi '+t.jasaWarranty+')':''), t.jasa||0]];
+  if(t.parts&&t.parts.length) t.parts.forEach(p=>items.push([p.partName+((p.qty||1)>1?' x'+p.qty:'')+(p.warranty?' (garansi '+p.warranty+')':''), (p.partPrice||0)*(p.qty||1)]));
   else if(t.partName) items.push([t.partName, t.partPrice||0]);
   const info=[['No',t.inv],['Tanggal',tglJam(t)],['Kasir',currentUser.name],['Customer',t.cust||'-']];
   if(t.phone) info.push(['No.HP',t.phone]);
@@ -3763,7 +3786,7 @@ function notaData(t){
   const paid=t.paidAmount==null?t.revenue:t.paidAmount;
   if(t.workedBy) info.push(['Teknisi',t.workedBy]);
   const bawah=[['Status',t.status||'-']];
-  if(t.warranty) bawah.push(['Garansi part',t.warranty]);
+  if(t.warranty&&garansiLama(t)) bawah.push(['Garansi part',t.warranty]);
   if(t.payments&&t.payments.length>1) t.payments.forEach(x=>bawah.push([labelMetode(x.method),rp(x.amount)]));
   else bawah.push(['Pembayaran',labelMetode(t.paymentMethod)]);
   if((t.revenue||0)-paid>0) bawah.unshift(['Dibayar',rp(paid)],['Sisa',rp(t.revenue-paid)]);
@@ -4307,7 +4330,7 @@ function pbRender(){
   document.getElementById('pbVendorList').innerHTML=[...new Set(bPurchases().map(p=>p.supplier).filter(Boolean))].map(v=>`<option value="${escH(v)}">`).join('');
   document.getElementById('pbPayMethodBox').innerHTML=pilihMetodeHtml('pb',pbState.method,'pbMetaChanged()');
   const set=(id,v)=>{ const e=document.getElementById(id); if(e&&e.value!==String(v)) e.value=v; };
-  set('pbVendor',pbState.vendor); set('pbDate',pbState.date); set('pbPayStatus',pbState.payStatus);
+  set('pbVendor',pbState.vendor); set('pbNote',pbState.note||''); set('pbDate',pbState.date); set('pbPayStatus',pbState.payStatus);
   set('pbPayAmount',pbState.payAmount?fmtNum(pbState.payAmount):''); set('pbTime',pbState.time||jamSekarang());
   document.getElementById('pbPayAmountWrap').classList.toggle('hidden',pbState.payStatus!=='belum');
   pbRenderPick(); pbRenderWork();
@@ -4359,7 +4382,7 @@ function pbAdd(id){
 function pbRemove(i){ pbState.items.splice(i,1); pbPersist(); pbRenderPick(); pbRenderWork(); }
 async function pbClear(){
   if((pbState.items.length||pbState.vendor) && !(await tanya('Kosongkan daftar stok masuk?',{ok:'Kosongkan',bahaya:true}))) return;
-  pbState={...pbState,items:[],vendor:'',payStatus:'lunas',payAmount:0,savedAt:null};
+  pbState={...pbState,items:[],vendor:'',note:'',payStatus:'lunas',payAmount:0,savedAt:null};
   pbPersist(); pbRender();
 }
 function pbRowChanged(i){
@@ -4376,6 +4399,7 @@ function pbMetaChanged(){
   pbState.payAmount=pbNum(document.getElementById('pbPayAmount').value);
   pbState.method=metodeDipilih('pb');
   pbState.time=document.getElementById('pbTime').value;
+  pbState.note=document.getElementById('pbNote').value;
   document.getElementById('pbPayAmountWrap').classList.toggle('hidden',pbState.payStatus!=='belum');
   pbPersist(); pbUpdateFoot();
 }
@@ -4407,7 +4431,7 @@ async function savePurchases(){
   if(demoTolakTambah()) return;
   const t=pbTotals();
   let remaining=pbState.payStatus==='belum'?Math.min(pbState.payAmount||0,t.total):t.total;
-  const date=pbState.date||todayStr(), supplier=pbState.vendor.trim(), method=pbState.method||'Cash';
+  const date=pbState.date||todayStr(), supplier=pbState.vendor.trim(), note=(pbState.note||'').trim(), method=pbState.method||'Cash';
   // Semua barang dalam satu simpan memakai jam yang sama: di Riwayat jadi satu kelompok Stok Masuk.
   const at=isoLokal(date,pbState.time||jamSekarang());
   const jobs=items.map(it=>{
@@ -4422,7 +4446,7 @@ async function savePurchases(){
       stockRec.qty+=it.qty; stockRec.cost=it.cost;
       restore=()=>{ stockRec.qty=qLama; stockRec.cost=cLama; };
     }
-    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:it.cost,total,supplier,paidAmount,paymentMethod:method,at};
+    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:it.cost,total,supplier,paidAmount,paymentMethod:method,at,...(note?{note}:{})};
     purchases.unshift(np);
     return {it,stockRec,isNew,restore,np};
   });
@@ -4439,7 +4463,7 @@ async function savePurchases(){
     }
   }
   pbState.items=failed;
-  if(!failed.length){ pbState={...pbState,vendor:'',time:'',payStatus:'lunas',payAmount:0,savedAt:null}; }
+  if(!failed.length){ pbState={...pbState,vendor:'',note:'',time:'',payStatus:'lunas',payAmount:0,savedAt:null}; }
   pbPersist(); renderAll(); pbRender();
   if(failed.length) alert(`${failed.length} BARANG TIDAK TERSIMPAN:\n\n${failed.map(i=>'- '+pbNameOf(i)).join('\n')}\n\nKoneksi ke server bermasalah, jadi catatan barang itu dibatalkan dan stoknya dikembalikan. Barang lain sudah tersimpan. Periksa koneksi lalu simpan lagi; barang yang gagal masih ada di daftar.`);
 }
@@ -6251,7 +6275,7 @@ function riwDetailHTML(e){
     const t=e.rec, paid=t.paidAmount==null?t.revenue:t.paidAmount;
     const canPay=e.pay==='belum'&&(owner||canAccess('utang_piutang'));
     const canDel=owner||canAccess('hapus_transaksi');
-    const rows=e.parts.map(p=>`<tr><td><b>${escH(p.partName)}</b>${showCost?`<span class="sub">Modal ${rp(p.partCost||0)} / Jual ${rp(p.partPrice||0)}</span>`:''}</td><td class="num" data-l="Jumlah">${p.qty||1}${p.stokAwal!=null?`<span class="sub" title="Stok sebelum dan sesudah transaksi">Stok ${p.stokAwal} &rarr; ${p.stokAwal-(p.qty||1)}</span>`:''}</td><td class="num" data-l="Harga">${rp((p.partPrice||0)*(p.qty||1))}</td></tr>`).join('')
+    const rows=e.parts.map(p=>`<tr><td><b>${escH(p.partName)}</b>${p.warranty?`<span class="sub">Garansi ${escH(p.warranty)}</span>`:''}${showCost?`<span class="sub">Modal ${rp(p.partCost||0)} / Jual ${rp(p.partPrice||0)}</span>`:''}</td><td class="num" data-l="Jumlah">${p.qty||1}${p.stokAwal!=null?`<span class="sub" title="Stok sebelum dan sesudah transaksi">Stok ${p.stokAwal} &rarr; ${p.stokAwal-(p.qty||1)}</span>`:''}</td><td class="num" data-l="Harga">${rp((p.partPrice||0)*(p.qty||1))}</td></tr>`).join('')
       +(t.jasa?`<tr><td><b>Jasa servis</b></td><td class="num" data-l="Jumlah">1</td><td class="num" data-l="Harga">${rp(t.jasa)}</td></tr>`:'');
     return head(iconBtn('Ubah status',`changeStatus('${t.id}')`,IC_STATUS)+iconBtn('Ubah metode pembayaran',`openEditPaymentMethodModal('service','${t.id}')`,IC_EDIT)+(canDel?iconBtn('Hapus transaksi',`riwAfterAction();delService('${t.id}')`,IC_TRASH):''))
       +`<div class="riw-d-sum"><div>${e.count} Barang <span class="dim">/</span> ${e.qty} <span class="dim">/</span> Total: <b>${rp(t.revenue||0)}</b></div>
@@ -6260,7 +6284,7 @@ function riwDetailHTML(e){
       <div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(paid)}</b></span>${canPay?`<a role="button" tabindex="0" onclick="riwAfterAction();openPayServiceModal('${t.id}')" onkeydown="if(event.key==='Enter')this.click()">Kelola Pembayaran</a>`:''}</div>
       <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th><th class="num">Harga</th></tr></thead><tbody>${rows||'<tr><td colspan="3" class="dim">Tanpa sparepart, hanya jasa.</td></tr>'}</tbody></table></div>
       <div class="riw-d-more"><span>Lainnya</span><button type="button" class="btn btn-tool btn-sm" onclick="printNota('${t.id}')">Nota</button></div>
-      ${t.status==='Batal'?kv('Alasan batal',escH(t.cancelReason||'-')):''}${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}${t.receivedBy?kv('Teknisi penerima',escH(t.receivedBy)):''}${t.workedBy?kv('Teknisi pengerja',escH(t.workedBy)):''}${kv('Garansi part',escH(t.warranty||'Tanpa garansi'))}`;
+      ${t.status==='Batal'?kv('Alasan batal',escH(t.cancelReason||'-')):''}${kv('Invoice',escH(t.inv||'-'))}${kv('Keluhan',escH(t.issue||'-'))}${t.receivedBy?kv('Teknisi penerima',escH(t.receivedBy)):''}${t.workedBy?kv('Teknisi pengerja',escH(t.workedBy)):''}${garansiLama(t)?kv('Garansi part',escH(t.warranty||'Tanpa garansi')):kv('Garansi jasa',escH(t.jasaWarranty||'Tanpa garansi'))}${t.note?kv('Catatan',escH(t.note)):''}`;
   }
   if(e.type==='masuk'){
     const ps=e.items, p=e.rec, ids=ps.map(x=>x.id).join(',');
@@ -6271,7 +6295,7 @@ function riwDetailHTML(e){
       +`<div class="riw-d-sum"><div>${e.count} Barang <span class="dim">/</span> ${e.qty}${showCost?` <span class="dim">/</span> Total Harga Modal: <b>${rp(e.total)}</b>`:''}</div>
         <div>Vendor: ${escH(p.supplier||'-')}</div><div>Metode Pembayaran: ${[...new Set(ps.map(x=>x.paymentMethod||'Cash'))].map(m=>`<span class="badge pm-badge ${kelasMetode(m)}">${escH(labelMetode(m))}</span>`).join(' ')}</div></div>
       ${showCost?`<div class="riw-d-pay"><span>Jumlah Terbayar: <b>${rp(e.paid)}</b></span></div>`:''}
-      <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th>${showCost?'<th class="num">Modal/unit</th><th class="num">Subtotal</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+      <div style="overflow-x:auto"><table class="riw-d-table"><thead><tr><th>Nama</th><th class="num">Jumlah</th>${showCost?'<th class="num">Modal/unit</th><th class="num">Subtotal</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>${p.note?kv('Catatan',escH(p.note)):''}`;
   }
   const a=e.rec, items=a.items||[], note=auditNoteOf(a);
   return head((owner||canAccess('audit')?iconBtn('Ubah audit',`riwAfterAction();openEditAudit('${a.id}')`,IC_EDIT):'')
