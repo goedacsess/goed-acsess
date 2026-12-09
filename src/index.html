@@ -1996,11 +1996,29 @@ async function dbUbahStok(s, delta, label){
   }
   return dbCall(sb.from('stock').update({qty:s.qty}).eq('id',s.id), label);
 }
+/* "permission denied for table" hanya muncul untuk permintaan tanpa login (akses anon
+   ke tabel dicabut di migrasi 2); penolakan RLS biasa berbunyi lain. */
+const sesiHabis = e => /permission denied for table|JWT expired|invalid JWT/i.test((e&&e.message)||'') || (e&&e.code)==='PGRST301';
+let sedangMintaMasuk = false;
+async function mintaMasukLagi(){
+  if(sedangMintaMasuk) return;
+  sedangMintaMasuk = true;
+  await dialogApp('Sesi login habis, silakan masuk lagi. Perubahan terakhir belum tersimpan; ulangi setelah masuk.');
+  doLogout();
+}
 async function dbCall(promise, label, silent){
   /* Query Supabase baru dikirim saat di-await, jadi keluar lebih awal di sini
      membuat sesi demo tidak pernah menyentuh jaringan sama sekali. */
   if(DEMO_MODE) return true;
-  const {error} = await promise;
+  let {error} = await promise;
+  if(error && sesiHabis(error)){
+    /* Token gagal diperpanjang otomatis (laptop tidur lama): server memperlakukan
+       permintaan sebagai tanpa login. Perpanjang sekali, lalu kirim ulang; query
+       builder Supabase mengirim permintaan baru setiap kali di-await. */
+    const r = await sb.auth.refreshSession().catch(e=>({error:e}));
+    if(r && !r.error && r.data && r.data.session) ({error} = await promise);
+    if(error && sesiHabis(error)){ mintaMasukLagi(); return false; }
+  }
   if(error){
     console.error(label, error);
     if(!silent) alert('Gagal sinkron ke server ('+label+'): '+error.message);
