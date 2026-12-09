@@ -1711,7 +1711,7 @@
           <option value="hari">Harian</option>
           <option value="bulan">Bulanan</option>
         </select>
-        <button class="btn" onclick="printLaporanKeuangan()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg><span class="lap-print-t">Cetak</span></button>
+        <button class="btn" id="lapPrintBtn" onclick="printLaporanKeuangan()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg><span class="lap-print-t">Cetak</span></button>
       </div>
     </div>
 
@@ -2250,6 +2250,7 @@ const DEFAULT_PERMS = {
   stok: true,
   lihat_modal: false,
   lihat_profit: false,
+  laporan: false,
   hapus_transaksi: false,
   hapus_stok: false,
   audit: false,
@@ -2277,7 +2278,7 @@ const NAV_DEF = [
   {id:'absensi',   icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>`, label:'Absensi', ownerOnly:false},
   {id:'ruang',     icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 21V8l8-5 8 5v13"/><rect x="9" y="13" width="6" height="8"/><line x1="8" y1="8" x2="8" y2="8.01"/><line x1="16" y1="8" x2="16" y2="8.01"/></svg>`, label:'Ruang Toko', ownerOnly:false},
   {id:'__divider', icon:'', label:'', ownerOnly:true},
-  {id:'laporan',   icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="14 6 21 6 21 13"/></svg>`, label:'Laporan Keuangan', ownerOnly:true},
+  {id:'laporan',   icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="14 6 21 6 21 13"/></svg>`, label:'Laporan Keuangan', lap:true},
   {id:'manajemen', icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 6V4h8v2"/><circle cx="12" cy="12.5" r="2.5"/><line x1="6" y1="12.5" x2="6.01" y2="12.5"/><line x1="18" y1="12.5" x2="18.01" y2="12.5"/></svg>`, label:'Manajemen Goed', ownerOnly:false, gaji:true},
   {id:'cabang',    icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18"/><line x1="9" y1="7" x2="9" y2="7.01"/><line x1="15" y1="7" x2="15" y2="7.01"/><line x1="9" y1="11" x2="9" y2="11.01"/><line x1="15" y1="11" x2="15" y2="11.01"/><path d="M10 21v-4h4v4"/></svg>`, label:'Kelola Cabang', ownerOnly:true},
   {id:'users',     icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="8" r="2.3"/><path d="M15.5 14.2c2.3.4 4.5 2.2 4.5 5.8"/></svg>`, label:'Kelola User', ownerOnly:true},
@@ -2290,6 +2291,7 @@ const PERM_LABELS = {
   stok:            {label:'Lihat Data Stok', icon:''},
   lihat_modal:     {label:'Lihat Harga Modal', icon:''},
   lihat_profit:    {label:'Lihat Profit', icon:''},
+  laporan:         {label:'Laporan Keuangan', icon:''},
   hapus_transaksi: {label:'Hapus Transaksi', icon:''},
   hapus_stok:      {label:'Hapus Item Stok', icon:''},
   audit:           {label:'Stock Audit', icon:''},
@@ -2605,6 +2607,11 @@ async function doLogout(){
 
 /* Manajemen Goed: owner, atau manajer yang dicentang owner di Kelola User. Kasir tidak pernah. */
 const bolehGaji=()=>!!currentUser&&(currentUser.role==='owner'||(currentUser.role==='manajer'&&currentUser.aksesGaji));
+/* Laporan Keuangan untuk selain owner harus dicentang tegas (izin lama yang belum punya
+   kunci ini tidak boleh dianggap boleh). Modal dan profit di dalamnya ikut izin masing-masing. */
+const bolehLaporan=()=>!!currentUser&&(currentUser.role==='owner'||kasirPerms.laporan===true);
+const lapModal=()=>currentUser.role==='owner'||kasirPerms.lihat_modal===true;
+const lapProfit=()=>currentUser.role==='owner'||kasirPerms.lihat_profit===true;
 function canAccess(permKey){
   if(currentUser.role==='owner') return true;
   if(kasirPerms[permKey]===undefined) return true;
@@ -2780,6 +2787,7 @@ function buildNavMenu(){
     }
     if(pageHidden(n.id)) return;
     if(n.ownerOnly && currentUser.role!=='owner') return;
+    if(n.lap && !bolehLaporan()) return;
     if(n.gaji && !bolehGaji()) return;
     if(n.permKey && currentUser.role!=='owner' && !canAccess(n.permKey)) return;
     const el = document.createElement('div');
@@ -3081,7 +3089,7 @@ function navTo(page){
 
 /* ============ PENCARIAN GLOBAL ============ */
 const GS_LIMIT=5;
-const gsPageOk=id=>{ const n=NAV_DEF.find(x=>x.id===id); return !!n && !pageHidden(id) && !(n.gaji && !bolehGaji()) && !(n.ownerOnly && currentUser.role!=='owner') && !(n.permKey && currentUser.role!=='owner' && !canAccess(n.permKey)); };
+const gsPageOk=id=>{ const n=NAV_DEF.find(x=>x.id===id); return !!n && !pageHidden(id) && !(n.gaji && !bolehGaji()) && !(n.ownerOnly && currentUser.role!=='owner') && !(n.lap && !bolehLaporan()) && !(n.permKey && currentUser.role!=='owner' && !canAccess(n.permKey)); };
 const gsHit=(q,...fields)=>fields.some(f=>String(f??'').toLowerCase().includes(q));
 function gsCollect(q){
   const groups=[];
@@ -5755,16 +5763,16 @@ function renderLapRincian(start,end){
   const el=id=>document.getElementById(id); if(!el('lapStokTable')) return;
   const tabel=(kepala,baris)=>baris.length?`<table class="tbl-stack"><thead><tr>${kepala.map((k,i)=>`<th${i?' style="text-align:right"':''}>${k}</th>`).join('')}</tr></thead><tbody>${baris.join('')}</tbody></table>`:'<div class="empty">Tidak ada data pada periode ini.</div>';
   const sel=(l,v,i)=>`<td data-l="${l}"${i?' style="text-align:right" class="font-mono"':' class="td-head"'}>${v}</td>`;
-  const stok=lapStokData(start,end), semua=bStock();
+  const P=lapProfit(), stok=lapStokData(start,end), semua=bStock();
   el('lapStokMeta').textContent=`${stok.length} barang bergerak · ${semua.length} jenis di Data Stok · ${semua.reduce((a,s)=>a+(+s.qty||0),0).toLocaleString('id-ID')} unit`;
-  el('lapStokTable').innerHTML=tabel(['Barang','Masuk','Keluar','Selisih Audit','Profit','Sisa'],stok.map(r=>`<tr>${sel('',escH(r.nama))}${sel('Masuk',r.masuk,1)}${sel('Keluar',r.keluar,1)}${sel('Selisih Audit',(r.audit>0?'+':'')+r.audit,1)}${sel('Profit',rp(r.profit),1)}${sel('Sisa',r.stok?r.stok.qty:'-',1)}</tr>`));
+  el('lapStokTable').innerHTML=tabel(['Barang','Masuk','Keluar','Selisih Audit',...(P?['Profit']:[]),'Sisa'],stok.map(r=>`<tr>${sel('',escH(r.nama))}${sel('Masuk',r.masuk,1)}${sel('Keluar',r.keluar,1)}${sel('Selisih Audit',(r.audit>0?'+':'')+r.audit,1)}${P?sel('Profit',rp(r.profit),1):''}${sel('Sisa',r.stok?r.stok.qty:'-',1)}</tr>`));
   const pel=new Map();
   bServicesSah().forEach(t=>{ if(t.date<start||t.date>end) return; const k=kunciNama(t.cust)||'UMUM';
     const p=pel.get(k)||pel.set(k,{nama:String(t.cust||'Umum').trim(),hp:'',n:0,jual:0,profit:0}).get(k);
     p.n++; p.jual+=+t.revenue||0; p.profit+=(+t.revenue||0)-(+t.cogs||0); if(t.phone&&!p.hp) p.hp=t.phone; });
   const pl=[...pel.values()].sort((a,b)=>b.jual-a.jual);
   el('lapPelMeta').textContent=pl.length?`${pl.length} pelanggan`:'';
-  el('lapPelTable').innerHTML=tabel(['Pelanggan','Transaksi','Penjualan','Profit'],pl.map(p=>`<tr>${sel('',`<b>${escH(p.nama)}</b>${p.hp?`<div class="sub-line">${escH(p.hp)}</div>`:''}`)}${sel('Transaksi',p.n+'x',1)}${sel('Penjualan',rp(p.jual),1)}${sel('Profit',rp(p.profit),1)}</tr>`));
+  el('lapPelTable').innerHTML=tabel(['Pelanggan','Transaksi','Penjualan',...(P?['Profit']:[])],pl.map(p=>`<tr>${sel('',`<b>${escH(p.nama)}</b>${p.hp?`<div class="sub-line">${escH(p.hp)}</div>`:''}`)}${sel('Transaksi',p.n+'x',1)}${sel('Penjualan',rp(p.jual),1)}${P?sel('Profit',rp(p.profit),1):''}</tr>`));
   const ven=new Map();
   bPurchases().forEach(p=>{ if(p.date<start||p.date>end) return; const k=kunciNama(p.supplier)||'-';
     const v=ven.get(k)||ven.set(k,{nama:String(p.supplier||'').trim()||'Tanpa vendor',n:0,qty:0,total:0}).get(k); v.n++; v.qty+=+p.qty||0; v.total+=+p.total||0; });
@@ -5825,6 +5833,17 @@ function renderLaporanKeuangan(){
       });
     }
   }
+  lapSembunyikan();
+}
+/* Tanpa izin modal/profit: bagian yang memuat HPP, nilai stok, pembelian, atau laba dikosongkan dan disembunyikan. */
+function lapSembunyikan(){
+  const C=lapModal(), P=lapProfit();
+  [['labaRugiTable',C&&P],['arusKasTable',C],['neracaTable',C],['lapVenTable',C]].forEach(([id,ok])=>{
+    const el=document.getElementById(id); if(!el) return;
+    if(!ok) el.innerHTML='';
+    el.closest('.panel').classList.toggle('hidden',!ok);
+  });
+  document.getElementById('lapPrintBtn').classList.toggle('hidden',!(C&&P));
 }
 
 /* Ringkasan bergaya Kelola: grafik batang per hari atau bulan, kartu total, dan tabel
@@ -5906,6 +5925,7 @@ function lapBuckets(start,end,group){
   return [...map.values()].map(b=>({...b,profit:b.kotor-b.keluar}));
 }
 function renderLapOverview(period,start,end,nc){
+  const C=lapModal(), P=lapProfit();
   let group=document.getElementById('lapGroup').value;
   if(period==='semua'){
     const dates=[...bServices().map(s=>s.date),...bPurchases().map(p=>p.date),...bExpenses().map(x=>x.date)].filter(Boolean).sort();
@@ -5926,8 +5946,8 @@ function renderLapOverview(period,start,end,nc){
   const tombolMetode=(key,jual)=>{ if(jual) key='j:'+key; return (lapMetodeData[key]||[]).length?`<button type="button" class="lap-dd" onclick="lapMetodePop(this,'${key}')" aria-expanded="false" aria-label="Rincian ${jual?'penjualan':'uang masuk'} per metode pembayaran"><svg width="16" height="16" viewBox="0 0 24 24" ${SVG_O}><polyline points="6 9 12 15 18 9"/></svg></button>`:''; };
   const card=(k,val,cls='')=>`<div class="stat-card lap-card"><div class="stat-head"><span class="lap-ic ${LAP_INFO[k][2]}">${LAP_INFO[k][3]}</span><div class="label">${LAP_INFO[k][0]}</div><button type="button" class="lap-i" onclick="lapInfo('${k}')" aria-label="Arti ${LAP_INFO[k][0]}"><svg width="16" height="16" viewBox="0 0 24 24" ${SVG_O}><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8.01"/></svg></button></div><div class="value lap-val ${cls}">${rp(val)}${k==='masuk'?tombolMetode('total'):k==='penjualan'?tombolMetode('total',true):''}</div></div>`;
   document.getElementById('lapCards').innerHTML=
-    card('penjualan',t.penjualan)+card('masuk',t.masuk)+card('beli',t.beli)+card('keluar',t.keluar,t.keluar?'red':'')+
-    card('kotor',t.kotor,t.kotor<0?'red':'green')+card('bersih',t.profit,t.profit<0?'red':'green')+card('stok',nc.nilaiStok)+card('piutang',nc.piutang,nc.piutang?'orange':'');
+    card('penjualan',t.penjualan)+card('masuk',t.masuk)+(C?card('beli',t.beli):'')+card('keluar',t.keluar,t.keluar?'red':'')+
+    (P?card('kotor',t.kotor,t.kotor<0?'red':'green')+card('bersih',t.profit,t.profit<0?'red':'green'):'')+(C?card('stok',nc.nilaiStok):'')+card('piutang',nc.piutang,nc.piutang?'orange':'');
   const label=k=>{
     if(group==='bulan'){ const [y,m]=k.split('-').map(Number); return new Date(y,m-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'}); }
     const [y,m,d]=k.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
@@ -5940,9 +5960,9 @@ function renderLapOverview(period,start,end,nc){
   const anyData=rows.some(b=>b.penjualan||b.masuk||b.beli||b.keluar);
   document.getElementById('lapTable').innerHTML=!anyData
     ?'<div class="empty">Belum ada transaksi pada periode ini.</div>'
-    :`<table class="lap-table tbl-stack"><thead><tr><th>${group==='bulan'?'Bulan':'Tanggal'}</th><th class="num">Total Penjualan</th><th class="num">Uang Masuk</th><th class="num">Total Pembelian</th><th class="num">Pengeluaran</th><th class="num">Profit Bersih</th></tr></thead><tbody>${
-      [...rows].reverse().map(b=>`<tr><td class="td-head" data-l=""><b>${label(b.key)}</b></td><td class="num" data-l="Total Penjualan"><span class="lap-cell-m">${cell(b.penjualan)}${b.penjualan?tombolMetode(b.key,true):''}</span></td><td class="num" data-l="Uang Masuk"><span class="lap-cell-m">${cell(b.masuk)}${b.masuk?tombolMetode(b.key):''}</span></td><td class="num" data-l="Total Pembelian">${cell(b.beli)}</td><td class="num ${b.keluar?'red':''}" data-l="Pengeluaran">${cell(b.keluar)}</td><td class="num ${b.profit<0?'red':b.profit>0?'green':''}" data-l="Profit Bersih">${cell(b.profit)}</td></tr>`).join('')
-    }</tbody><tfoot class="stack-foot"><tr><td class="td-head" data-l="">Total</td><td class="num" data-l="Total Penjualan">${rp(t.penjualan)}</td><td class="num" data-l="Uang Masuk">${rp(t.masuk)}</td><td class="num" data-l="Total Pembelian">${rp(t.beli)}</td><td class="num" data-l="Pengeluaran">${rp(t.keluar)}</td><td class="num ${t.profit<0?'red':'green'}" data-l="Profit Bersih">${rp(t.profit)}</td></tr></tfoot></table>`;
+    :`<table class="lap-table tbl-stack"><thead><tr><th>${group==='bulan'?'Bulan':'Tanggal'}</th><th class="num">Total Penjualan</th><th class="num">Uang Masuk</th>${C?'<th class="num">Total Pembelian</th>':''}<th class="num">Pengeluaran</th>${P?'<th class="num">Profit Bersih</th>':''}</tr></thead><tbody>${
+      [...rows].reverse().map(b=>`<tr><td class="td-head" data-l=""><b>${label(b.key)}</b></td><td class="num" data-l="Total Penjualan"><span class="lap-cell-m">${cell(b.penjualan)}${b.penjualan?tombolMetode(b.key,true):''}</span></td><td class="num" data-l="Uang Masuk"><span class="lap-cell-m">${cell(b.masuk)}${b.masuk?tombolMetode(b.key):''}</span></td>${C?`<td class="num" data-l="Total Pembelian">${cell(b.beli)}</td>`:''}<td class="num ${b.keluar?'red':''}" data-l="Pengeluaran">${cell(b.keluar)}</td>${P?`<td class="num ${b.profit<0?'red':b.profit>0?'green':''}" data-l="Profit Bersih">${cell(b.profit)}</td>`:''}</tr>`).join('')
+    }</tbody><tfoot class="stack-foot"><tr><td class="td-head" data-l="">Total</td><td class="num" data-l="Total Penjualan">${rp(t.penjualan)}</td><td class="num" data-l="Uang Masuk">${rp(t.masuk)}</td>${C?`<td class="num" data-l="Total Pembelian">${rp(t.beli)}</td>`:''}<td class="num" data-l="Pengeluaran">${rp(t.keluar)}</td>${P?`<td class="num ${t.profit<0?'red':'green'}" data-l="Profit Bersih">${rp(t.profit)}</td>`:''}</tr></tfoot></table>`;
   const periodLabel=period==='custom'?`${riwDate(start)} sampai ${riwDate(end)}`:document.getElementById('lapPeriod').selectedOptions[0].text;
   document.getElementById('lapChartTitle').textContent='Ringkasan '+periodLabel+', '+(group==='bulan'?'per bulan':'per hari');
   if(!window.Chart) return;
@@ -5953,8 +5973,8 @@ function renderLapOverview(period,start,end,nc){
   lapChartInstance=new Chart(document.getElementById('lapChart').getContext('2d'),{
     type:'bar',
     data:{labels:rows.map(b=>short(b.key)),datasets:[
-      ds('Total Penjualan','penjualan','#0F6E56'),ds('Uang Masuk','masuk','#5B6B8C'),ds('Total Pembelian','beli','#B8863D'),ds('Pengeluaran','keluar','#A83E3E'),ds('Profit Bersih','profit',css.getPropertyValue('--text').trim()||'#1E2A32')
-    ]},
+      ds('Total Penjualan','penjualan','#0F6E56'),ds('Uang Masuk','masuk','#5B6B8C'),C&&ds('Total Pembelian','beli','#B8863D'),ds('Pengeluaran','keluar','#A83E3E'),P&&ds('Profit Bersih','profit',css.getPropertyValue('--text').trim()||'#1E2A32')
+    ].filter(Boolean)},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
       /* di layar sentuh, ketukan pada grafik menampilkan rincian hari itu */
       events:['mousemove','mouseout','click','touchstart','touchmove'],
@@ -5964,6 +5984,7 @@ function renderLapOverview(period,start,end,nc){
 }
 
 function printLaporanKeuangan(){
+  if(!(lapModal()&&lapProfit())) return;
   const period=document.getElementById('lapPeriod').value;
   const {start,end}=lapRange(period);
   const periodLabel=period==='custom'?`${riwDate(start)} sampai ${riwDate(end)}`:document.getElementById('lapPeriod').selectedOptions[0].text;
