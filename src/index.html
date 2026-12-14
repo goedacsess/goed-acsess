@@ -1867,6 +1867,12 @@
       <h2 id="mgRingkasJudulM">Ringkasan pengerjaan mesin</h2>
       <div id="mgRingkasM"></div>
     </section>
+    <section class="panel" id="mgMarkupPanel" style="margin-top:20px" aria-labelledby="mgMarkupJudul">
+      <h2 id="mgMarkupJudul">Mark up modal</h2>
+      <p class="mg-hint">Modal yang diisi kasir dinaikkan otomatis sebelum disimpan. Contoh mark up 30%: kasir mengisi Rp 100.000, modal tersimpan Rp 130.000. Catatan pembelian dan utang vendor tetap Rp 100.000. Barang yang sudah ada tidak berubah.</p>
+      <label for="mgMarkup">Mark up (%)</label>
+      <div class="flex-row"><input id="mgMarkup" type="number" inputmode="decimal" min="0" max="500" step="any" style="width:140px;margin:0"><button type="button" class="btn" id="mgMarkupSimpan" onclick="simpanMarkup()">Simpan mark up</button></div>
+    </section>
   </div>
 
   <div class="page" id="cabang">
@@ -1921,9 +1927,12 @@
         <hr style="border:none;border-top:1px solid var(--border);margin-bottom:24px">
 
         <div>
-          <h3 style="font-size:16px;margin-bottom:6px;color:var(--dark)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M16 7l3 3"/><path d="M13 10l3 3"/></svg>Hak Akses Kasir</h3>
-          <p style="color:var(--gray);font-size:13px;margin-bottom:16px">Pilih fitur apa saja yang boleh dilihat/digunakan oleh kasir.</p>
+          <h3 style="font-size:16px;margin-bottom:6px;color:var(--dark)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M16 7l3 3"/><path d="M13 10l3 3"/></svg>Hak Akses</h3>
+          <p style="color:var(--gray);font-size:13px;margin-bottom:16px">Pilih fitur apa saja yang boleh dilihat/digunakan. Kasir dan manajer diatur terpisah.</p>
+          <h4 style="font-size:14px;margin-bottom:10px;color:var(--dark)">Kasir</h4>
           <div class="perm-grid" id="permGrid"></div>
+          <h4 style="font-size:14px;margin:8px 0 10px;color:var(--dark)">Manajer</h4>
+          <div class="perm-grid" id="permGridManajer"></div>
           <button class="btn btn-green" onclick="savePermissions()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg>Simpan Hak Akses</button>
         </div>
       </div>
@@ -2627,13 +2636,20 @@ async function doLogout(){
 const bolehGaji=()=>!!currentUser&&(currentUser.role==='owner'||(currentUser.role==='manajer'&&currentUser.aksesGaji));
 /* Laporan Keuangan untuk selain owner harus dicentang tegas (izin lama yang belum punya
    kunci ini tidak boleh dianggap boleh). Modal dan profit di dalamnya ikut izin masing-masing. */
-const bolehLaporan=()=>!!currentUser&&(currentUser.role==='owner'||kasirPerms.laporan===true);
-const lapModal=()=>currentUser.role==='owner'||kasirPerms.lihat_modal===true;
-const lapProfit=()=>currentUser.role==='owner'||kasirPerms.lihat_profit===true;
+/* Izin manajer disimpan di kunci `manajer` dalam baris kasir_perms yang sama. Sebelum owner
+   menyimpannya pertama kali, manajer memakai izin kasir seperti versi lama. */
+const izin=()=>(currentUser&&currentUser.role==='manajer'&&kasirPerms.manajer)||kasirPerms;
+/* Mark up modal (diatur owner di Manajemen Goed): modal yang diisi orang tanpa izin Lihat Harga
+   Modal dinaikkan sekian persen saat disimpan. Yang berizin melihat angka asli, jadi dipakai apa adanya. */
+const markupPersen=()=>Math.max(0,Number(kasirPerms.markup)||0);
+const modalMasuk=c=>canAccess('lihat_modal')?c:Math.round(c*(100+markupPersen())/100);
+const bolehLaporan=()=>!!currentUser&&(currentUser.role==='owner'||izin().laporan===true);
+const lapModal=()=>currentUser.role==='owner'||izin().lihat_modal===true;
+const lapProfit=()=>currentUser.role==='owner'||izin().lihat_profit===true;
 function canAccess(permKey){
   if(currentUser.role==='owner') return true;
-  if(kasirPerms[permKey]===undefined) return true;
-  return kasirPerms[permKey]===true;
+  const p=izin()[permKey];
+  return p===undefined||p===true;
 }
 
 function initApp(){
@@ -2922,7 +2938,7 @@ function openUserModal(id){
       <label>Cabang yang Dikelola</label>
       <select id="u_branch" style="${u.role==='manajer'?'display:none':''}">${branchOpts}</select>
       <div id="u_branches_wrap" class="perm-grid" style="${u.role==='manajer'?'display:grid':'display:none'}">${branchChecks}</div>
-      <div style="font-size:12px;color:var(--gray);margin-top:${u.role==='manajer'?'0':'-6px'};margin-bottom:12px" id="u_branch_hint">${u.role==='manajer'?'Manajer bisa berpindah antar cabang yang dicentang, dengan hak akses seperti kasir (lihat Hak Akses Kasir di Pengaturan).':'Kasir ini hanya bisa melihat & mengelola data cabang ini saja.'}</div>
+      <div style="font-size:12px;color:var(--gray);margin-top:${u.role==='manajer'?'0':'-6px'};margin-bottom:12px" id="u_branch_hint">${u.role==='manajer'?'Manajer bisa berpindah antar cabang yang dicentang, dengan hak akses manajer (lihat Hak Akses di Pengaturan).':'Kasir ini hanya bisa melihat & mengelola data cabang ini saja.'}</div>
     </div>
     <div id="u_gaji_wrap" class="perm-item" style="margin-bottom:12px;${u.role==='manajer'?'':'display:none'}"><input type="checkbox" id="u_gaji" ${u.aksesGaji?'checked':''}><label for="u_gaji">Boleh buka Manajemen Goed (data gaji)</label></div>
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn" onclick="saveUser('${id||''}')">Simpan</button></div>`);
@@ -2934,7 +2950,7 @@ function toggleUserBranchField(){
   document.getElementById('u_branch').style.display = role==='manajer'?'none':'block';
   document.getElementById('u_branches_wrap').style.display = role==='manajer'?'grid':'none';
   document.getElementById('u_branch_hint').textContent = role==='manajer'
-    ? 'Manajer bisa berpindah antar cabang yang dicentang, dengan hak akses seperti kasir (lihat Hak Akses Kasir di Pengaturan).'
+    ? 'Manajer bisa berpindah antar cabang yang dicentang, dengan hak akses manajer (lihat Hak Akses di Pengaturan).'
     : 'Kasir ini hanya bisa melihat & mengelola data cabang ini saja.';
 }
 async function saveUser(id){
@@ -3006,12 +3022,13 @@ function renderPengaturan(){
     ownerSection.classList.remove('hidden');
     const owner = users.find(u=>u.role==='owner');
     if(owner){ document.getElementById('set_user').value=owner.user; document.getElementById('set_pass').value=''; }
-    const pg = document.getElementById('permGrid');
-    pg.innerHTML = Object.entries(PERM_LABELS).map(([k,v])=>`
+    const ceklis=(pre,p)=>Object.entries(PERM_LABELS).map(([k,v])=>`
       <div class="perm-item">
-        <input type="checkbox" id="perm_${k}" ${kasirPerms[k]?'checked':''}>
-        <label for="perm_${k}">${v.label}</label>
+        <input type="checkbox" id="${pre}${k}" ${p[k]?'checked':''}>
+        <label for="${pre}${k}">${v.label}</label>
       </div>`).join('');
+    document.getElementById('permGrid').innerHTML = ceklis('perm_',kasirPerms);
+    document.getElementById('permGridManajer').innerHTML = ceklis('permM_',kasirPerms.manajer||kasirPerms);
   } else {
     ownerSection.classList.add('hidden');
   }
@@ -3039,12 +3056,10 @@ async function saveOwnerCredential(){
   alert('Kredensial owner berhasil diubah!\nUsername: '+u);
 }
 async function savePermissions(){
-  Object.keys(PERM_LABELS).forEach(k=>{
-    const el=document.getElementById('perm_'+k);
-    if(el) kasirPerms[k]=el.checked;
-  });
-  alert('Hak akses kasir berhasil disimpan!');
-  await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan hak akses kasir');
+  const lama=kasirPerms, baca=pre=>Object.fromEntries(Object.keys(PERM_LABELS).map(k=>[k,document.getElementById(pre+k).checked]));
+  kasirPerms={...lama,...baca('perm_'),manajer:{...(lama.manajer||{}),...baca('permM_')}};
+  if(await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan hak akses')) alert('Hak akses kasir dan manajer berhasil disimpan!');
+  else kasirPerms=lama;
 }
 
 /* ============ MODAL ============ */
@@ -3091,7 +3106,7 @@ const subtitles={
   manajemen:'Pembagian gaji per bulan dari profit dan beban',
   cabang:'Daftar cabang toko dan wilayahnya',
   users:'Akun owner, manajer, dan kasir',
-  pengaturan:'Atur hak akses kasir, backup database, dan privasi laba'
+  pengaturan:'Atur hak akses kasir dan manajer, backup database, dan privasi laba'
 };
 const QUICK_SERVICE_PAGES=['dashboard','kasir'];
 function updateTopbarMeta(page){
@@ -3360,7 +3375,7 @@ function openStockModal(id){
     <div class="form-grid">
       <div><label>Jumlah Stok</label><input id="m_qty" type="number" value="${s.qty}"></div>
       <div><label>Stok Minimum</label><input id="m_min" type="number" value="${s.min}"></div>
-      ${isOwner || canAccess('lihat_modal') ? `<div><label>Harga Modal</label><input id="m_cost" type="text" inputmode="numeric" value="${fmtNum(s.cost)}" oninput="formatRupiahLive(this)"></div>` : `<div><label>Harga Modal</label><input type="text" value="(tersembunyi)" disabled style="background:var(--hover-bg);color:var(--gray)"><input type="hidden" id="m_cost" value="${s.cost}"></div>`}
+      ${isOwner || canAccess('lihat_modal') || !id ? `<div><label>Harga Modal</label><input id="m_cost" type="text" inputmode="numeric" value="${fmtNum(s.cost)}" oninput="formatRupiahLive(this)"></div>` : `<div><label>Harga Modal</label><input type="text" value="(tersembunyi)" disabled style="background:var(--hover-bg);color:var(--gray)"></div>`}
       <div><label>Harga Jual</label><input id="m_price" type="text" inputmode="numeric" value="${fmtNum(s.price)}" oninput="formatRupiahLive(this)"></div>
     </div>
     <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-gray" onclick="closeModal()">Batal</button><button class="btn" onclick="saveStock('${id||''}')">Simpan</button></div>`);
@@ -3374,7 +3389,7 @@ function buatSku(kategori,nama){
 }
 function isiSkuOtomatis(){ document.getElementById('m_sku').value=buatSku(val('m_category'),val('m_name')); }
 async function saveStock(id){
-  const d={name:val('m_name').trim(),sku:val('m_sku'),category:val('m_category'),qty:Number(val('m_qty')||0),min:Number(val('m_min')||0),cost:valRp('m_cost'),price:valRp('m_price')};
+  const d={name:val('m_name').trim(),sku:val('m_sku'),category:val('m_category'),qty:Number(val('m_qty')||0),min:Number(val('m_min')||0),cost:document.getElementById('m_cost')?modalMasuk(valRp('m_cost')):((id&&stock.find(x=>x.id===id)||{}).cost||0),price:valRp('m_price')};
   if(!d.name){alert('Nama wajib');return;}
   if(!Number.isInteger(d.qty)||d.qty<0){alert('Stok harus bilangan bulat 0 atau lebih.');return;}
   if(!Number.isInteger(d.min)||d.min<0){alert('Stok minimum harus bilangan bulat 0 atau lebih.');return;}
@@ -4336,6 +4351,10 @@ function pbPersist(){
   }catch(e){}
 }
 const pbStockOf=it=>it.kind==='stock'?stock.find(s=>s.id===it.id):null;
+/* Tanpa izin Lihat Harga Modal: modal lama tetap dipakai saat disimpan tapi tidak ditampilkan.
+   Yang terlihat hanya angka yang diketik sendiri (it.isi). */
+const pbLihat=it=>canAccess('lihat_modal')||it.isi===true;
+const pbSubTeks=it=>pbLihat(it)?rp((it.qty||0)*(it.cost||0)):'-';
 const pbNameOf=it=>it.kind==='stock'?((pbStockOf(it)||{}).name||'(barang dihapus)'):it.name;
 function pbVisible(){
   const q=(document.getElementById('pbSearch').value||'').trim().toLowerCase();
@@ -4381,19 +4400,26 @@ function pbRenderWork(){
     const s=pbStockOf(it);
     return `<tr><td class="audit-row-name"><b>${escH(pbNameOf(it))}</b>${it.kind==='new'?'<span class="audit-muted" style="display:block">Barang baru'+(it.sku?' / '+escH(it.sku):'')+'</span>':`<span class="audit-muted" style="display:block">Stok ${s?s.qty:0}</span>`}</td>
       <td class="num" data-l="Qty"><input type="number" inputmode="numeric" min="1" step="1" class="audit-phys" id="pbQty_${i}" value="${it.qty}" aria-label="Qty ${escH(pbNameOf(it))}" oninput="pbRowChanged(${i})"></td>
-      <td class="num" data-l="Modal/unit"><input type="text" inputmode="numeric" class="audit-phys pb-cost" id="pbCost_${i}" value="${fmtNum(it.cost)}" aria-label="Modal per unit ${escH(pbNameOf(it))}" oninput="formatRupiahLive(this);pbRowChanged(${i})"></td>
-      <td class="num pb-sub" data-l="Subtotal" id="pbSub_${i}">${rp((it.qty||0)*(it.cost||0))}</td>
+      <td class="num" data-l="Modal/unit"><input type="text" inputmode="numeric" class="audit-phys pb-cost" id="pbCost_${i}" value="${pbLihat(it)?fmtNum(it.cost):''}" placeholder="${pbLihat(it)?'':(it.kind==='new'?'Isi modal':'Modal lama')}" aria-label="Modal per unit ${escH(pbNameOf(it))}" oninput="formatRupiahLive(this);pbRowChanged(${i})"></td>
+      <td class="num pb-sub" data-l="Subtotal" id="pbSub_${i}">${pbSubTeks(it)}</td>
       <td><button type="button" class="btn btn-tool btn-icon" onclick="pbRemove(${i})" aria-label="Hapus ${escH(pbNameOf(it))} dari daftar">${AUDIT_IC_X}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   pbUpdateFoot();
 }
+/* Harga beli ke vendor. Kalau dikosongkan kasir, pakai harga beli terakhir: modal di stok
+   bisa sudah termasuk mark up, sedangkan utang dan kas keluar harus sesuai nota vendor. */
+function pbBeli(it){
+  if(pbLihat(it)||it.kind==='new'||!markupPersen()) return it.cost||0;
+  const p=bPurchases().filter(x=>x.itemId===it.id).sort(urutTglJam)[0];
+  return p?p.cost:(it.cost||0);
+}
 function pbTotals(){
-  return pbState.items.reduce((a,it)=>({n:a.n+1,qty:a.qty+(it.qty||0),total:a.total+(it.qty||0)*(it.cost||0)}),{n:0,qty:0,total:0});
+  return pbState.items.reduce((a,it)=>({n:a.n+1,qty:a.qty+(it.qty||0),total:a.total+(it.qty||0)*pbBeli(it)}),{n:0,qty:0,total:0});
 }
 function pbUpdateFoot(){
   const t=pbTotals();
   document.getElementById('pbCountItems').textContent=t.n;
   document.getElementById('pbCountQty').textContent=t.qty;
-  document.getElementById('pbTotal').textContent=rp(t.total);
+  document.getElementById('pbTotal').textContent=pbState.items.every(pbLihat)?rp(t.total):'-';
   document.getElementById('pbSaveBtn').disabled=!t.n;
   document.getElementById('pbClearBtn').disabled=!t.n && !pbState.vendor;
   document.getElementById('pbDraftInfo').textContent=pbState.savedAt?'Draft tersimpan '+new Date(pbState.savedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
@@ -4414,8 +4440,11 @@ async function pbClear(){
 function pbRowChanged(i){
   const it=pbState.items[i]; if(!it) return;
   it.qty=Math.max(0,Math.floor(Number(document.getElementById('pbQty_'+i).value)||0));
-  it.cost=pbNum(document.getElementById('pbCost_'+i).value);
-  document.getElementById('pbSub_'+i).textContent=rp(it.qty*it.cost);
+  const teks=document.getElementById('pbCost_'+i).value;
+  if(canAccess('lihat_modal')) it.cost=pbNum(teks);
+  else if(pbNum(teks)>0){ it.cost=pbNum(teks); it.isi=true; }
+  else if(it.isi){ it.cost=(pbStockOf(it)||{}).cost||0; it.isi=false; } // dikosongkan lagi: kembali ke modal lama
+  document.getElementById('pbSub_'+i).textContent=pbSubTeks(it);
   pbPersist(); pbUpdateFoot();
 }
 function pbMetaChanged(){
@@ -4461,18 +4490,18 @@ async function savePurchases(){
   // Semua barang dalam satu simpan memakai jam yang sama: di Riwayat jadi satu kelompok Stok Masuk.
   const at=isoLokal(date,pbState.time||jamSekarang());
   const jobs=items.map(it=>{
-    const total=it.qty*it.cost, paidAmount=Math.min(total,remaining); remaining-=paidAmount;
+    const beli=pbBeli(it), total=it.qty*beli, paidAmount=Math.min(total,remaining); remaining-=paidAmount;
     let stockRec, isNew=false, restore;
     if(it.kind==='new'){
-      stockRec={id:gid(),branch:currentBranch,name:it.name,sku:it.sku,qty:it.qty,min:3,cost:it.cost,price:it.price||0};
+      stockRec={id:gid(),branch:currentBranch,name:it.name,sku:it.sku,qty:it.qty,min:3,cost:modalMasuk(it.cost),price:it.price||0};
       stock.push(stockRec); isNew=true;
       restore=()=>{ stock=stock.filter(x=>x.id!==stockRec.id); };
     } else {
       stockRec=stock.find(x=>x.id===it.id); const qLama=stockRec.qty, cLama=stockRec.cost;
-      stockRec.qty+=it.qty; stockRec.cost=it.cost;
+      stockRec.qty+=it.qty; if(pbLihat(it)) stockRec.cost=modalMasuk(it.cost);
       restore=()=>{ stockRec.qty=qLama; stockRec.cost=cLama; };
     }
-    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:it.cost,total,supplier,paidAmount,paymentMethod:method,at,...(note?{note}:{})};
+    const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:beli,total,supplier,paidAmount,paymentMethod:method,at,...(note?{note}:{})};
     purchases.unshift(np);
     return {it,stockRec,isNew,restore,np};
   });
@@ -4539,8 +4568,9 @@ function renderPembelian(){ pbRender(); pbRenderHistory(); }
 function pbRenderHistory(){
   const list=bPurchases().slice().sort(urutTglJam);
   if(!list.length){ document.getElementById('pembelianTable').innerHTML='<div class="empty">Belum ada pembelian stok di cabang ini. Pilih barang di panel atas, lalu simpan.</div>'; return; }
-  let tot=0; let rows=list.map(p=>{tot+=p.total; return `<tr><td class="td-head" data-l=""><b>${escH(p.itemName)}</b><br><span style="color:var(--gray);font-size:12px">${p.date}${jamDari(p)?' · '+jamDari(p):''}</span></td><td data-l="Tanggal" class="hide-m">${p.date}${jamDari(p)?' '+jamDari(p):''}</td><td data-l="Qty">${p.qty}</td><td data-l="Modal/unit">${rp(p.cost)}</td><td data-l="Total">${rp(p.total)}</td><td data-l="Supplier">${escH(p.supplier||'-')}</td><td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('purchase','${p.id}')"><span class="badge pm-badge ${kelasMetode(p.paymentMethod)}">${escH(labelMetode(p.paymentMethod))}</span></button></td><td class="td-act"><button class="btn btn-sm btn-red" onclick="delPurchase('${p.id}')">Hapus</button></td></tr>`;}).join('');
-  document.getElementById('pembelianTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Item</th><th class="hide-m">Tanggal</th><th>Qty</th><th>Modal/unit</th><th>Total</th><th>Supplier</th><th>Metode</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr class="stok-total"><td colspan="4">TOTAL PEMBELIAN</td><td colspan="4">${rp(tot)}</td></tr></tfoot></table>`;
+  const C=canAccess('lihat_modal');
+  let tot=0; let rows=list.map(p=>{tot+=p.total; return `<tr><td class="td-head" data-l=""><b>${escH(p.itemName)}</b><br><span style="color:var(--gray);font-size:12px">${p.date}${jamDari(p)?' · '+jamDari(p):''}</span></td><td data-l="Tanggal" class="hide-m">${p.date}${jamDari(p)?' '+jamDari(p):''}</td><td data-l="Qty">${p.qty}</td>${C?`<td data-l="Modal/unit">${rp(p.cost)}</td><td data-l="Total">${rp(p.total)}</td>`:''}<td data-l="Supplier">${escH(p.supplier||'-')}</td><td data-l="Metode"><button type="button" class="pm-cell" title="Ubah metode pembayaran" onclick="openEditPaymentMethodModal('purchase','${p.id}')"><span class="badge pm-badge ${kelasMetode(p.paymentMethod)}">${escH(labelMetode(p.paymentMethod))}</span></button></td><td class="td-act"><button class="btn btn-sm btn-red" onclick="delPurchase('${p.id}')">Hapus</button></td></tr>`;}).join('');
+  document.getElementById('pembelianTable').innerHTML=`<table class="tbl-stack"><thead><tr><th>Item</th><th class="hide-m">Tanggal</th><th>Qty</th>${C?'<th>Modal/unit</th><th>Total</th>':''}<th>Supplier</th><th>Metode</th><th></th></tr></thead><tbody>${rows}</tbody>${C?`<tfoot><tr class="stok-total"><td colspan="4">TOTAL PEMBELIAN</td><td colspan="4">${rp(tot)}</td></tr></tfoot>`:''}</table>`;
 }
 
 /* ============ PENGELUARAN ============ */
@@ -4610,7 +4640,23 @@ function mgHitung(l){
   const totalGaji=gaji.reduce((a,b)=>a+b,0);
   return {beban,dasar,gaji,totalGaji,sisa:dasar-totalGaji};
 }
+/* Owner mengubah; manajer hanya melihat, itu pun kalau dicentang Lihat Harga Modal. */
+function renderMarkup(){
+  const owner=currentUser.role==='owner', i=document.getElementById('mgMarkup');
+  document.getElementById('mgMarkupPanel').classList.toggle('hidden',!canAccess('lihat_modal'));
+  document.getElementById('mgMarkupSimpan').classList.toggle('hidden',!owner);
+  i.disabled=!owner; if(document.activeElement!==i) i.value=canAccess('lihat_modal')?markupPersen():'';
+}
+async function simpanMarkup(){
+  if(currentUser.role!=='owner') return;
+  const v=Number(val('mgMarkup')||0);
+  if(!(v>=0&&v<=500)){ alert('Mark up harus antara 0 dan 500 persen.'); return; }
+  const lama=kasirPerms; kasirPerms={...lama,markup:v};
+  if(await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan mark up')) alert(v?`Mark up ${v}% disimpan. Berlaku untuk modal yang diisi kasir mulai sekarang.`:'Mark up dimatikan.');
+  else { kasirPerms=lama; renderMarkup(); }
+}
 async function renderManajemen(){
+  renderMarkup();
   const m=document.getElementById('mgMonth');
   if(!m.value) m.value=todayStr().slice(0,7);
   // Kembali ke halaman ini dengan isian belum disimpan: jangan ditimpa.
@@ -4771,6 +4817,9 @@ function exportExcel(type){
   else if(type==='expenses'){ name='Pengeluaran'; rows.push(['Tanggal','Kategori','Keterangan','Jumlah']);
     bExpenses().forEach(e=>rows.push([e.date,e.cat,e.desc||'',e.amount])); }
   if(rows.length<=1){ alert('Tidak ada data untuk diekspor'); return; }
+  const tutup=[...(canAccess('lihat_modal')?[]:['Modal','Total Modal','Modal/unit',...(type==='purchases'?['Total']:[])]),...(canAccess('lihat_profit')?[]:['Profit','Margin'])];
+  const tampil=rows[0].map(h=>!tutup.includes(h));
+  rows=rows.map(r=>r.filter((_,i)=>tampil[i]));
   downloadCSVFile(rows, `${name}_${branchName(currentBranch).replace(/\s/g,'')}_${todayStr()}.csv`);
 }
 function downloadCSVFile(rows, filename){
@@ -4845,7 +4894,7 @@ async function importStockCSV(file){
       if(!name||/^-+$/.test(name)){ skipped++; continue; }
       const sku=String(pickCol(row,'sku')).trim();
       const category=String(pickCol(row,'category')).trim();
-      const cost=parseMoney(pickCol(row,'cost')), price=parseMoney(pickCol(row,'price'));
+      const cost=modalMasuk(parseMoney(pickCol(row,'cost'))), price=parseMoney(pickCol(row,'price'));
       const qtyRaw=pickCol(row,'qty'), minRaw=pickCol(row,'min');
       // Kode menang atas nama: Kelola bisa punya dua barang bernama sama dengan kode berbeda.
       const ex=(sku&&mine().find(x=>x.sku&&x.sku.toLowerCase()===sku.toLowerCase()))
@@ -5324,6 +5373,7 @@ function getDeviceSeries(sv){
   return Object.values(map).sort((a,b)=>b.revenue-a.revenue);
 }
 function setDashChartTab(tab){
+  if(tab==='asset'&&!canAccess('lihat_modal')) tab='trend';
   dashActiveTab=tab;
   ['trend','bar','asset','breakdown'].forEach(t=>{
     const panel=document.getElementById('dashTab_'+t);
@@ -5477,6 +5527,8 @@ function renderDashboard(){
   document.getElementById('dashLowStock').innerHTML = low.length? low.map(s=>`<div class="lowstock-row"><div><b style="font-size:12.5px">${escH(s.name)}</b><div class="sub-line">Min: ${s.min} unit</div></div><span class="badge badge-low">Sisa ${s.qty}</span></div>`).join('') : `<div class="empty" style="padding:18px 10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green-t)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Semua stok sparepart aman.</div>`;
 
   /* CHARTS DATA */
+  document.getElementById('dashTabBtn_asset').style.display=showModal_cost?'':'none';
+  if(!showModal_cost && dashActiveTab==='asset') setDashChartTab('trend');
   dashChartData={
     timeSeriesData:getTimeSeries(sv,ex),
     stockCategoryData:getStockCategoryData(sk),
@@ -5499,11 +5551,14 @@ function generateAIReview(){
   const pending=sv.filter(s=>s.status==='Selesai').length;
   if(st.serviceCount===0){ document.getElementById('aiResult').innerHTML='<div class="ai-box"><h3>Belum ada data cukup</h3><p>Mulai catat transaksi servis di cabang ini untuk review.</p></div>'; return; }
   let insights=[],actions=[],warnings=[];
+  const C=canAccess('lihat_modal'), P=canAccess('lihat_profit');
+  if(P){
   if(margin>50)insights.push(`Margin kotor <b>${margin.toFixed(1)}%</b> sangat sehat, pertahankan.`);
   else if(margin>30)insights.push(`Margin kotor <b>${margin.toFixed(1)}%</b> cukup baik, masih bisa ditingkatkan.`);
   else insights.push(`Margin kotor <b>${margin.toFixed(1)}%</b> rendah. Naikkan jasa atau tekan modal part.`);
   if(st.netProfit<0)warnings.push(`Profit bersih <b>MINUS ${rp(Math.abs(st.netProfit))}</b>. Pengeluaran melebihi profit kotor!`);
   else insights.push(`Profit bersih <b>${rp(st.netProfit)}</b> (net margin ${netMargin.toFixed(1)}%).`);
+  }
   if(topPart)insights.push(`Sparepart terlaris: <b>${topPart[0]}</b> (${topPart[1]}x). Jaga ketersediaan.`);
   if(topExp)insights.push(`Pengeluaran terbesar: <b>${topExp[0]}</b> ${rp(topExp[1])} (${(topExp[1]/st.totalExpense*100).toFixed(0)}%).`);
   insights.push(`Rata-rata nilai/transaksi: <b>${rp(avgTrx)}</b>.`);
@@ -5512,7 +5567,7 @@ function generateAIReview(){
   if(dead.length)warnings.push(`<b>${dead.length} item overstock</b>: ${escH(dead.map(s=>s.name).join(', '))}.`);
   actions.push('Naikkan harga jasa servis kompleks yang bernilai tambah tinggi.');
   if(low.length)actions.push(`Segera restock: ${escH(low.map(s=>s.name).join(', '))}.`);
-  if(netMargin<15)actions.push('Target net margin minimal 20-25%, tinjau pengeluaran terbesar.');
+  if(P&&netMargin<15)actions.push('Target net margin minimal 20-25%, tinjau pengeluaran terbesar.');
   actions.push('Tawarkan layanan tambahan: tempered glass, anti-air, garansi berbayar.');
   if(dead.length)actions.push(`Buat promo bundling item overstock: ${escH(dead.map(s=>s.name).join(', '))}.`);
 
@@ -5553,15 +5608,15 @@ function generateAIReview(){
   const grade=score>=75?'A (Sangat Baik)':score>=60?'B (Baik)':score>=40?'C (Cukup)':'D (Perlu Perbaikan)';
   const gColor=score>=60?'var(--green-t)':score>=40?'var(--orange-t)':'var(--red-t)';
   document.getElementById('aiResult').innerHTML=`<div class="ai-box">
-    <div class="ai-section"><span class="ai-tag">Skor Kesehatan Toko</span>
+    ${P?`<div class="ai-section"><span class="ai-tag">Skor Kesehatan Toko</span>
       <h3 style="color:${gColor};font-size:32px">${score}/100 · ${grade}</h3>
-      <div class="progress"><div class="progress-bar" style="width:${score}%;background:${gColor}"></div></div></div>
+      <div class="progress"><div class="progress-bar" style="width:${score}%;background:${gColor}"></div></div></div>`:''}
     <div class="ai-section"><span class="ai-tag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="14 6 21 6 21 13"/></svg>Ringkasan Keuangan</span><ul>
       <li>Pendapatan: <b>${rp(st.revenue)}</b> (${st.serviceCount} servis)</li>
-      <li>Profit kotor: <b class="green">${rp(st.grossProfit)}</b> (margin ${margin.toFixed(1)}%)</li>
+      ${P?`<li>Profit kotor: <b class="green">${rp(st.grossProfit)}</b> (margin ${margin.toFixed(1)}%)</li>`:''}
       <li>Pengeluaran: <b class="red">${rp(st.totalExpense)}</b></li>
-      <li>Profit bersih: <b style="color:${st.netProfit>=0?'var(--green-t)':'var(--red-t)'}">${rp(st.netProfit)}</b></li>
-      <li>Modal stok: <b>${rp(st.stockValue)}</b></li></ul></div>
+      ${P?`<li>Profit bersih: <b style="color:${st.netProfit>=0?'var(--green-t)':'var(--red-t)'}">${rp(st.netProfit)}</b></li>`:''}
+      ${C?`<li>Modal stok: <b>${rp(st.stockValue)}</b></li>`:''}</ul></div>
     <div class="ai-section"><span class="ai-tag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9L12 3z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7L19 15z"/></svg>Temuan</span><ul>${insights.map(i=>`<li>${i}</li>`).join('')}</ul></div>
     ${warnings.length?`<div class="ai-section"><span class="ai-tag" style="background:var(--red)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><path d="M12 2 1 21h22z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg>Peringatan</span><ul>${warnings.map(w=>`<li>${w}</li>`).join('')}</ul></div>`:''}
     <div class="ai-section"><span class="ai-tag" style="background:var(--green)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Langkah yang Bisa Diambil</span><ul>${actions.map(a=>`<li>${a}</li>`).join('')}</ul></div>
