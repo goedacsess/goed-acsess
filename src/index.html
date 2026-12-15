@@ -1928,7 +1928,7 @@
 
         <div>
           <h3 style="font-size:16px;margin-bottom:6px;color:var(--dark)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3"/><path d="M16 7l3 3"/><path d="M13 10l3 3"/></svg>Hak Akses</h3>
-          <p style="color:var(--gray);font-size:13px;margin-bottom:16px">Pilih fitur apa saja yang boleh dilihat/digunakan. Kasir dan manajer diatur terpisah.</p>
+          <p style="color:var(--gray);font-size:13px;margin-bottom:16px">Pilih fitur apa saja yang boleh dilihat/digunakan. Kasir dan manajer diatur terpisah. Harga modal dan profit selalu tertutup untuk kasir, tapi kasir tetap bisa mengisi modal.</p>
           <h4 style="font-size:14px;margin-bottom:10px;color:var(--dark)">Kasir</h4>
           <div class="perm-grid" id="permGrid"></div>
           <h4 style="font-size:14px;margin:8px 0 10px;color:var(--dark)">Manajer</h4>
@@ -2468,8 +2468,19 @@ function withTimeout(promise, ms, msg){
   const limit=new Promise((_,reject)=>{ timer=setTimeout(()=>reject(new Error(msg)), ms); });
   return Promise.race([promise, limit]).finally(()=>clearTimeout(timer));
 }
+/* Migrasi 9: modal tinggal di tabel terpisah yang hanya dikirim server ke yang berizin. Di tabel
+   biasa kolomnya NULL = "tidak diberitahukan", dan NULL yang dikirim balik berarti "jangan diubah". */
+let modalDb=new Map(), modalTerkunci=false;
+const tabelModalBelumAda=e=>!!e&&(e.code==='PGRST205'||e.code==='42P01'||/could not find the table|relation .* does not exist/i.test(e.message||''));
+function pasangModal(tabel,x){
+  const d=modalDb.get(tabel+':'+x.id); if(!d) return x;
+  if(tabel==='stock') x.cost=d.cost;
+  else if(tabel==='purchases'){ x.cost=d.cost; x.total=d.total; x.paidAmount=d.paid_amount; }
+  else if(tabel==='services'){ x.cogs=d.cogs; x.partCost=d.part_cost; (x.parts||[]).forEach((p,i)=>{ p.partCost=Number((d.parts||[])[i])||0; }); }
+  return x;
+}
 async function bootstrapData(){
-  const [bRes, uRes, sRes, svRes, pRes, eRes, aRes, asRes, kpRes, alRes, feRes, atRes] = await withTimeout(Promise.all([
+  const [bRes, uRes, sRes, svRes, pRes, eRes, aRes, asRes, kpRes, alRes, feRes, atRes, mdRes] = await withTimeout(Promise.all([
     sb.from('branches').select('*').order('name'),
     ambilSemua(()=>sb.from('app_users').select('*').order('id')),
     ambilSemua(()=>sb.from('stock').select('*').order('id')),
@@ -2481,16 +2492,19 @@ async function bootstrapData(){
     sb.from('kasir_perms').select('*').eq('id',1).maybeSingle(),
     ambilSemua(()=>sb.from('activity_log').select('*').order('created_at',{ascending:false}).order('id')),
     ambilSemua(()=>sb.from('face_enrollments').select('*').order('id')),
-    ambilSemua(()=>sb.from('attendance_log').select('*').order('created_at',{ascending:false}).order('id'))
+    ambilSemua(()=>sb.from('attendance_log').select('*').order('created_at',{ascending:false}).order('id')),
+    ambilSemua(()=>sb.from('modal').select('*').order('tabel').order('id')).then(r=>tabelModalBelumAda(r.error)?{data:null}:r)
   ]), BOOT_TIMEOUT_MS, 'Server tidak merespons dalam 60 detik.');
-  const failed=[['cabang',bRes],['user',uRes],['stok',sRes],['servis',svRes],['pembelian',pRes],['pengeluaran',eRes],['audit',aRes],['pengaturan',asRes],['hak akses',kpRes],['aktivitas',alRes],['data wajah',feRes],['absensi',atRes]]
+  const failed=[['cabang',bRes],['user',uRes],['stok',sRes],['servis',svRes],['pembelian',pRes],['pengeluaran',eRes],['audit',aRes],['pengaturan',asRes],['hak akses',kpRes],['aktivitas',alRes],['data wajah',feRes],['absensi',atRes],['modal',mdRes]]
     .filter(([,r])=>r&&r.error).map(([label])=>label);
   if(failed.length) throw new Error('Data gagal dimuat: '+failed.join(', ')+'.');
+  modalTerkunci = !!mdRes.data;
+  modalDb = new Map((mdRes.data||[]).map(r=>[r.tabel+':'+r.id, r.data||{}]));
   branches  = (bRes.data||[]).filter(idAman).map(fromDbBranch);
   users     = (uRes.data||[]).filter(idAman).map(fromDbUser);
-  stock     = (sRes.data||[]).filter(idAman).map(fromDbStock);
-  services  = (svRes.data||[]).filter(idAman).map(fromDbService);
-  purchases = (pRes.data||[]).filter(idAman).map(fromDbPurchase);
+  stock     = (sRes.data||[]).filter(idAman).map(r=>pasangModal('stock',fromDbStock(r)));
+  services  = (svRes.data||[]).filter(idAman).map(r=>pasangModal('services',fromDbService(r)));
+  purchases = (pRes.data||[]).filter(idAman).map(r=>pasangModal('purchases',fromDbPurchase(r)));
   expenses  = (eRes.data||[]).filter(idAman).map(fromDbExpense);
   audits    = (aRes.data||[]).filter(idAman).map(fromDbAudit);
   activityLog = (alRes.data||[]).filter(idAman).map(fromDbActivity);
@@ -2506,7 +2520,9 @@ function applyRealtimeChange(arr, payload, fromDbFn){
   if(payload.eventType!=='DELETE' && !idAman(payload.new)) return;
   if(payload.eventType==='INSERT'){
     const item=fromDbFn(payload.new);
-    if(!arr.some(x=>x.id===item.id)) arr.unshift(item);
+    const idx=arr.findIndex(x=>x.id===item.id);
+    if(idx<0) arr.unshift(item);
+    else if(arr[idx].total===null) arr[idx]=item; // Stok Masuk yang harganya diisi server
   } else if(payload.eventType==='UPDATE'){
     const item=fromDbFn(payload.new);
     const idx=arr.findIndex(x=>x.id===item.id);
@@ -2526,13 +2542,25 @@ function setupRealtimeSync(){
       applyRealtimeChange(users,p,fromDbUser);
       if(currentUser && document.getElementById('users').classList.contains('active')) renderUserTable();
     })
-    .on('postgres_changes',{event:'*',schema:'public',table:'stock'}, p=>{ applyRealtimeChange(stock,p,fromDbStock); if(currentUser) renderAll(); })
-    .on('postgres_changes',{event:'*',schema:'public',table:'services'}, p=>{ applyRealtimeChange(services,p,fromDbService); if(currentUser) renderAll(); })
-    .on('postgres_changes',{event:'*',schema:'public',table:'purchases'}, p=>{ applyRealtimeChange(purchases,p,fromDbPurchase); if(currentUser) renderAll(); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'stock'}, p=>{ applyRealtimeChange(stock,p,r=>pasangModal('stock',fromDbStock(r))); if(currentUser) renderAll(); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'services'}, p=>{ applyRealtimeChange(services,p,r=>pasangModal('services',fromDbService(r))); if(currentUser) renderAll(); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'purchases'}, p=>{ applyRealtimeChange(purchases,p,r=>pasangModal('purchases',fromDbPurchase(r))); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'expenses'}, p=>{ applyRealtimeChange(expenses,p,fromDbExpense); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'audits'}, p=>{ applyRealtimeChange(audits,p,fromDbAudit); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'}, p=>{ if(p.new){ appSettings={name:APP_NAME,icon:p.new.app_icon}; if(currentUser) applyAppSettings(); } })
-    .on('postgres_changes',{event:'*',schema:'public',table:'kasir_perms'}, p=>{ if(p.new && p.new.perms){ kasirPerms=p.new.perms; if(currentUser) buildNavMenu(); } })
+    .on('postgres_changes',{event:'*',schema:'public',table:'kasir_perms'}, p=>{ if(p.new && p.new.perms){
+      const lama=currentUser&&[canAccess('lihat_modal'),canAccess('lihat_profit')].join();
+      kasirPerms=p.new.perms; if(!currentUser) return;
+      buildNavMenu();
+      // Izin modal berubah: ambil ulang, server yang menentukan modalnya ikut terkirim atau tidak.
+      if([canAccess('lihat_modal'),canAccess('lihat_profit')].join()!==lama) segarkanData();
+    } })
+    .on('postgres_changes',{event:'*',schema:'public',table:'modal'}, p=>{
+      if(p.eventType==='DELETE'||!p.new||!p.new.id) return;
+      modalDb.set(p.new.tabel+':'+p.new.id, p.new.data||{});
+      const x=({stock,services,purchases}[p.new.tabel]||[]).find(x=>x.id===p.new.id);
+      if(x){ pasangModal(p.new.tabel,x); if(currentUser) renderAll(); }
+    })
     .on('postgres_changes',{event:'*',schema:'public',table:'activity_log'}, p=>{ applyRealtimeChange(activityLog,p,fromDbActivity); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'face_enrollments'}, p=>{ applyRealtimeChange(faceEnrollments,p,fromDbFaceEnroll); })
     .on('postgres_changes',{event:'*',schema:'public',table:'attendance_log'}, p=>{ applyRealtimeChange(attendanceLog,p,fromDbAttendance); if(currentUser && document.getElementById('absensi').classList.contains('active')) renderAttendanceTable(); })
@@ -2640,15 +2668,20 @@ const bolehGaji=()=>!!currentUser&&(currentUser.role==='owner'||(currentUser.rol
    menyimpannya pertama kali, manajer memakai izin kasir seperti versi lama. */
 const izin=()=>(currentUser&&currentUser.role==='manajer'&&kasirPerms.manajer)||kasirPerms;
 /* Mark up modal (diatur owner di Manajemen Goed): modal yang diisi orang tanpa izin Lihat Harga
-   Modal dinaikkan sekian persen saat disimpan. Yang berizin melihat angka asli, jadi dipakai apa adanya. */
-const markupPersen=()=>Math.max(0,Number(kasirPerms.markup)||0);
+   Modal dinaikkan sekian persen saat disimpan. Yang berizin melihat angka asli, jadi dipakai apa adanya.
+   Setelah migrasi 9 server yang menghitung; persennya tidak dikirim ke kasir, jadi di sini terbaca 0. */
+const markupPersen=()=>Math.max(0,Number(modalTerkunci?(modalDb.get('setelan:markup')||{}).persen:kasirPerms.markup)||0);
 const modalMasuk=c=>canAccess('lihat_modal')?c:Math.round(c*(100+markupPersen())/100);
 const bolehLaporan=()=>!!currentUser&&(currentUser.role==='owner'||izin().laporan===true);
-const lapModal=()=>currentUser.role==='owner'||izin().lihat_modal===true;
-const lapProfit=()=>currentUser.role==='owner'||izin().lihat_profit===true;
+/* Modal dan profit tidak pernah untuk kasir, dan untuk manajer harus dicentang tegas.
+   Aturannya sama dengan boleh_modal() di supabase/migrasi-9. */
+const IZIN_MODAL=['lihat_modal','lihat_profit'];
+const lapModal=()=>canAccess('lihat_modal');
+const lapProfit=()=>canAccess('lihat_profit');
 function canAccess(permKey){
   if(currentUser.role==='owner') return true;
   const p=izin()[permKey];
+  if(IZIN_MODAL.includes(permKey)) return currentUser.role==='manajer'&&p===true;
   return p===undefined||p===true;
 }
 
@@ -3022,7 +3055,7 @@ function renderPengaturan(){
     ownerSection.classList.remove('hidden');
     const owner = users.find(u=>u.role==='owner');
     if(owner){ document.getElementById('set_user').value=owner.user; document.getElementById('set_pass').value=''; }
-    const ceklis=(pre,p)=>Object.entries(PERM_LABELS).map(([k,v])=>`
+    const ceklis=(pre,p)=>Object.entries(PERM_LABELS).filter(([k])=>pre!=='perm_'||!IZIN_MODAL.includes(k)).map(([k,v])=>`
       <div class="perm-item">
         <input type="checkbox" id="${pre}${k}" ${p[k]?'checked':''}>
         <label for="${pre}${k}">${v.label}</label>
@@ -3056,7 +3089,7 @@ async function saveOwnerCredential(){
   alert('Kredensial owner berhasil diubah!\nUsername: '+u);
 }
 async function savePermissions(){
-  const lama=kasirPerms, baca=pre=>Object.fromEntries(Object.keys(PERM_LABELS).map(k=>[k,document.getElementById(pre+k).checked]));
+  const lama=kasirPerms, baca=pre=>Object.fromEntries(Object.keys(PERM_LABELS).map(k=>[k,!!(document.getElementById(pre+k)||{}).checked]));
   kasirPerms={...lama,...baca('perm_'),manajer:{...(lama.manajer||{}),...baca('permM_')}};
   if(await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan hak akses')) alert('Hak akses kasir dan manajer berhasil disimpan!');
   else kasirPerms=lama;
@@ -3389,11 +3422,11 @@ function buatSku(kategori,nama){
 }
 function isiSkuOtomatis(){ document.getElementById('m_sku').value=buatSku(val('m_category'),val('m_name')); }
 async function saveStock(id){
-  const d={name:val('m_name').trim(),sku:val('m_sku'),category:val('m_category'),qty:Number(val('m_qty')||0),min:Number(val('m_min')||0),cost:document.getElementById('m_cost')?modalMasuk(valRp('m_cost')):((id&&stock.find(x=>x.id===id)||{}).cost||0),price:valRp('m_price')};
+  const d={name:val('m_name').trim(),sku:val('m_sku'),category:val('m_category'),qty:Number(val('m_qty')||0),min:Number(val('m_min')||0),cost:document.getElementById('m_cost')?modalMasuk(valRp('m_cost')):((id&&stock.find(x=>x.id===id)||{}).cost??null),price:valRp('m_price')};
   if(!d.name){alert('Nama wajib');return;}
   if(!Number.isInteger(d.qty)||d.qty<0){alert('Stok harus bilangan bulat 0 atau lebih.');return;}
   if(!Number.isInteger(d.min)||d.min<0){alert('Stok minimum harus bilangan bulat 0 atau lebih.');return;}
-  if(!(d.cost>=0)||!(d.price>=0)){alert('Harga modal dan harga jual tidak boleh minus.');return;}
+  if(d.cost<0||!(d.price>=0)){alert('Harga modal dan harga jual tidak boleh minus.');return;}
   if(id){
     const item=stock.find(x=>x.id===id); const delta=d.qty-item.qty; Object.assign(item,d);
     closeModal(); renderAll();
@@ -4347,7 +4380,7 @@ function pbPersist(){
   try{
     const {branch,...rest}=pbState;
     if(empty) localStorage.removeItem(pbDraftKey());
-    else localStorage.setItem(pbDraftKey(),JSON.stringify(rest));
+    else localStorage.setItem(pbDraftKey(),JSON.stringify({...rest,items:rest.items.map(it=>pbLihat(it)?it:{...it,cost:0})})); // modal tidak ditinggal di perangkat kasir
   }catch(e){}
 }
 const pbStockOf=it=>it.kind==='stock'?stock.find(s=>s.id===it.id):null;
@@ -4408,9 +4441,11 @@ function pbRenderWork(){
 /* Harga beli ke vendor. Kalau dikosongkan kasir, pakai harga beli terakhir: modal di stok
    bisa sudah termasuk mark up, sedangkan utang dan kas keluar harus sesuai nota vendor. */
 function pbBeli(it){
-  if(pbLihat(it)||it.kind==='new'||!markupPersen()) return it.cost||0;
+  if(pbLihat(it)||it.kind==='new') return it.cost||0;
+  const modal=it.cost||(pbStockOf(it)||{}).cost||0;
+  if(!markupPersen()) return modal;
   const p=bPurchases().filter(x=>x.itemId===it.id).sort(urutTglJam)[0];
-  return p?p.cost:(it.cost||0);
+  return p?p.cost:modal;
 }
 function pbTotals(){
   return pbState.items.reduce((a,it)=>({n:a.n+1,qty:a.qty+(it.qty||0),total:a.total+(it.qty||0)*pbBeli(it)}),{n:0,qty:0,total:0});
@@ -4483,6 +4518,9 @@ async function savePurchases(){
   }
   /* Ditempatkan sebelum stok disentuh: pembelian menaikkan qty stok lebih dulu,
      jadi penolakan yang datang belakangan akan meninggalkan stok yang salah. */
+  /* Yang mengosongkan modal tidak tahu totalnya, jadi utangnya tidak bisa dicatat dengan benar. */
+  const kosong=pbState.payStatus==='belum'&&items.find(it=>!pbLihat(it));
+  if(kosong){ alert(`Isi dulu modal "${pbNameOf(kosong)}". Stok Masuk yang belum lunas butuh harga belinya supaya utangnya tercatat benar.`); return; }
   if(demoTolakTambah()) return;
   const t=pbTotals();
   let remaining=pbState.payStatus==='belum'?Math.min(pbState.payAmount||0,t.total):t.total;
@@ -4490,7 +4528,8 @@ async function savePurchases(){
   // Semua barang dalam satu simpan memakai jam yang sama: di Riwayat jadi satu kelompok Stok Masuk.
   const at=isoLokal(date,pbState.time||jamSekarang());
   const jobs=items.map(it=>{
-    const beli=pbBeli(it), total=it.qty*beli, paidAmount=Math.min(total,remaining); remaining-=paidAmount;
+    let beli=pbBeli(it), total=it.qty*beli, paidAmount=Math.min(total,remaining); remaining-=paidAmount;
+    if(modalTerkunci&&!pbLihat(it)) beli=total=paidAmount=null; // diisi server dari harga beli terakhir
     let stockRec, isNew=false, restore;
     if(it.kind==='new'){
       stockRec={id:gid(),branch:currentBranch,name:it.name,sku:it.sku,qty:it.qty,min:3,cost:modalMasuk(it.cost),price:it.price||0};
@@ -4652,7 +4691,11 @@ async function simpanMarkup(){
   const v=Number(val('mgMarkup')||0);
   if(!(v>=0&&v<=500)){ alert('Mark up harus antara 0 dan 500 persen.'); return; }
   const lama=kasirPerms; kasirPerms={...lama,markup:v};
-  if(await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan mark up')) alert(v?`Mark up ${v}% disimpan. Berlaku untuk modal yang diisi kasir mulai sekarang.`:'Mark up dimatikan.');
+  if(await dbCall(sb.from('kasir_perms').upsert({id:1, perms:kasirPerms}), 'simpan mark up')){
+    // Server memindahkan persennya ke tabel modal; jangan ikut terkirim lagi saat hak akses disimpan.
+    if(modalTerkunci){ modalDb.set('setelan:markup',{persen:v}); kasirPerms=lama; }
+    alert(v?`Mark up ${v}% disimpan. Berlaku untuk modal yang diisi kasir mulai sekarang.`:'Mark up dimatikan.');
+  }
   else { kasirPerms=lama; renderMarkup(); }
 }
 async function renderManajemen(){
@@ -4916,7 +4959,7 @@ async function importStockCSV(file){
       if(ok){ stock.push(ns); added++; } else failed++;
     }
     renderAll();
-    const noCost=mine().filter(x=>!x.cost).length;
+    const noCost=canAccess('lihat_modal')?mine().filter(x=>!x.cost).length:0;
     alert(`Import selesai.\nBarang baru: ${added}\nDilengkapi (modal/harga): ${updated}`
       +(skipped?`\nDilewati (nama kosong atau tidak ada yang berubah): ${skipped}`:'')
       +(failed?`\nGagal disimpan: ${failed}`:'')
