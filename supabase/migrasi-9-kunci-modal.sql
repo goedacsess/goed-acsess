@@ -137,7 +137,8 @@ begin
       -- Transfer stok oleh orang yang tidak tahu modalnya: salin dari barang yang sama.
       select (m.data->>'cost')::numeric into v from public.stock s
         join public.modal m on m.tabel = 'stock' and m.id = s.id
-        where (coalesce(new.sku, '') <> '' and s.sku = new.sku) or lower(trim(s.name)) = lower(trim(new.name))
+        where ((coalesce(new.sku, '') <> '' and s.sku = new.sku) or lower(trim(s.name)) = lower(trim(new.name)))
+          and (auth.uid() is null or public.boleh_cabang(s.branch_id))  -- jangan menyalin dari cabang yang bukan haknya
         order by (coalesce(new.sku, '') <> '' and s.sku = new.sku) desc nulls last limit 1;
     end if;
   else
