@@ -82,7 +82,7 @@
   body.dark-mode .panel,body.dark-mode .stat-card,body.dark-mode .modal{border:1px solid var(--border);}
   body.dark-mode ::-webkit-scrollbar-thumb{background:#3a444b;}
 
-  html{ scroll-behavior:smooth; }
+  html{ scroll-behavior:smooth; touch-action:manipulation; } /* ketukan cepat di iPhone tidak memperbesar layar */
   body{ background:var(--bg); color:var(--text); transition:background .25s var(--ease),color .25s var(--ease); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
   /* Kanvas berlapis, mengikuti cara KREMOS membangun wallpaper-nya, tapi dengan
      warna sendiri: hijau primer, oranye aksen, dan ungu-abu. Dipasang di
@@ -747,7 +747,7 @@
     /* Topbar halaman dalam: pil kaca melayang seperti Threads, isinya tombol kembali,
        judul, dan dua tombol bulat. Isi halaman yang digulir lewat di bawahnya ikut
        terbias, jadi tidak ada lagi potongan kotak yang mengintip di belakangnya. */
-    .topbar{ position:sticky; top:calc(env(safe-area-inset-top,0px) + 8px); z-index:50; margin:8px 0 16px; padding:5px 6px 5px 6px; min-height:56px; gap:6px; flex-wrap:nowrap; border:1px solid rgb(var(--lg-rim)); border-radius:999px; padding-left:20px;
+    .topbar{ position:sticky; top:calc(env(safe-area-inset-top,0px) + 8px + var(--geser,0px)); z-index:50; margin:8px 0 16px; padding:5px 6px 5px 6px; min-height:56px; gap:6px; flex-wrap:nowrap; border:1px solid rgb(var(--lg-rim)); border-radius:999px; padding-left:20px;
       background-image:linear-gradient(180deg, rgb(var(--lg-sheen)) 0%, transparent 45%), linear-gradient(155deg, rgb(var(--lg-fill-top)) 0%, rgb(var(--lg-fill-bottom)) 100%);
       backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
       box-shadow:var(--lg-shadow-s), inset 0 1px 0 0 rgb(var(--lg-rim-top)); }
@@ -1295,8 +1295,9 @@
   .modal{ max-height:min(90vh, calc(100vh - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))); }
   @media(max-width:900px){
     /* Isi yang digulir tidak boleh terlihat di bawah jam dan sinyal. */
-    body::after{ content:''; position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--bg); z-index:590; pointer-events:none; }
+    body::after{ content:''; position:fixed; left:0; right:0; top:var(--geser,0px); height:env(safe-area-inset-top,0px); background:var(--bg); z-index:590; pointer-events:none; }
     body[data-page=dashboard]::after{ background:var(--primary); }
+    html.geser #tabbar,html.geser .demo-bar{ visibility:hidden; }
     /* Beranda HP: hero hijau sudah memberi jarak status bar sendiri. */
     body[data-page=dashboard] .main{ padding-top:0; }
     /* Huruf 16px supaya iOS tidak memperbesar layar saat kolom isian diketuk. Sengaja
@@ -1998,7 +1999,9 @@ let ubahStokRpc=true;
 async function dbUbahStok(s, delta, label){
   if(!delta || DEMO_MODE) return true;
   if(ubahStokRpc){
+    versiData++;
     const {data,error}=await sb.rpc('ubah_stok',{p_id:s.id,p_delta:delta});
+    versiData++;
     if(!error){ if(Number.isFinite(data)) s.qty=data; return true; }
     if(error.code==='PGRST202' || /could not find the function/i.test(error.message||'')) ubahStokRpc=false;
     else { console.error(label,error); alert('Gagal sinkron ke server ('+label+'): '+error.message); return false; }
@@ -2019,6 +2022,7 @@ async function dbCall(promise, label, silent){
   /* Query Supabase baru dikirim saat di-await, jadi keluar lebih awal di sini
      membuat sesi demo tidak pernah menyentuh jaringan sama sekali. */
   if(DEMO_MODE) return true;
+  versiData++;
   let {error} = await promise;
   if(error && sesiHabis(error)){
     /* Token gagal diperpanjang otomatis (laptop tidur lama): server memperlakukan
@@ -2028,6 +2032,7 @@ async function dbCall(promise, label, silent){
     if(r && !r.error && r.data && r.data.session) ({error} = await promise);
     if(error && sesiHabis(error)){ mintaMasukLagi(); return false; }
   }
+  versiData++;
   if(error){
     console.error(label, error);
     if(!silent) alert('Gagal sinkron ke server ('+label+'): '+error.message);
@@ -2479,7 +2484,9 @@ function pasangModal(tabel,x){
   else if(tabel==='services'){ x.cogs=d.cogs; x.partCost=d.part_cost; (x.parts||[]).forEach((p,i)=>{ p.partCost=Number((d.parts||[])[i])||0; }); }
   return x;
 }
-async function bootstrapData(){
+let versiData=0; // naik setiap ada simpanan atau kiriman realtime
+/* usang() = true: ada perubahan selama memuat, hasilnya tidak dipakai dan pemanggil mengulang. */
+async function bootstrapData(usang){
   const [bRes, uRes, sRes, svRes, pRes, eRes, aRes, asRes, kpRes, alRes, feRes, atRes, mdRes] = await withTimeout(Promise.all([
     sb.from('branches').select('*').order('name'),
     ambilSemua(()=>sb.from('app_users').select('*').order('id')),
@@ -2498,6 +2505,7 @@ async function bootstrapData(){
   const failed=[['cabang',bRes],['user',uRes],['stok',sRes],['servis',svRes],['pembelian',pRes],['pengeluaran',eRes],['audit',aRes],['pengaturan',asRes],['hak akses',kpRes],['aktivitas',alRes],['data wajah',feRes],['absensi',atRes],['modal',mdRes]]
     .filter(([,r])=>r&&r.error).map(([label])=>label);
   if(failed.length) throw new Error('Data gagal dimuat: '+failed.join(', ')+'.');
+  if(usang&&usang()) return false;
   modalTerkunci = !!mdRes.data;
   modalDb = new Map((mdRes.data||[]).map(r=>[r.tabel+':'+r.id, r.data||{}]));
   branches  = (bRes.data||[]).filter(idAman).map(fromDbBranch);
@@ -2512,11 +2520,13 @@ async function bootstrapData(){
   attendanceLog = (atRes.data||[]).filter(idAman).map(fromDbAttendance);
   if(asRes.data) appSettings = {name:APP_NAME, icon:asRes.data.app_icon||''};
   if(kpRes.data && kpRes.data.perms) kasirPerms = kpRes.data.perms;
-  if(branches.length) currentBranch = branches[0].id;
+  if(branches.length&&!branches.some(b=>b.id===currentBranch)) currentBranch = branches[0].id;
+  return true;
 }
 
 /* ============ REALTIME SYNC ANTAR DEVICE ============ */
 function applyRealtimeChange(arr, payload, fromDbFn){
+  versiData++;
   if(payload.eventType!=='DELETE' && !idAman(payload.new)) return;
   if(payload.eventType==='INSERT'){
     const item=fromDbFn(payload.new);
@@ -2540,7 +2550,7 @@ function setupRealtimeSync(){
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'app_users'}, p=>{
       applyRealtimeChange(users,p,fromDbUser);
-      if(currentUser && document.getElementById('users').classList.contains('active')) renderUserTable();
+      if(currentUser && !segarkanAkun() && document.getElementById('users').classList.contains('active')) renderUserTable();
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'stock'}, p=>{ applyRealtimeChange(stock,p,r=>pasangModal('stock',fromDbStock(r))); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'services'}, p=>{ applyRealtimeChange(services,p,r=>pasangModal('services',fromDbService(r))); if(currentUser) renderAll(); })
@@ -2549,21 +2559,17 @@ function setupRealtimeSync(){
     .on('postgres_changes',{event:'*',schema:'public',table:'audits'}, p=>{ applyRealtimeChange(audits,p,fromDbAudit); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'app_settings'}, p=>{ if(p.new){ appSettings={name:APP_NAME,icon:p.new.app_icon}; if(currentUser) applyAppSettings(); } })
     .on('postgres_changes',{event:'*',schema:'public',table:'kasir_perms'}, p=>{ if(p.new && p.new.perms){
-      const lama=currentUser&&[canAccess('lihat_modal'),canAccess('lihat_profit')].join();
-      kasirPerms=p.new.perms; if(!currentUser) return;
-      buildNavMenu();
-      // Izin modal berubah: ambil ulang, server yang menentukan modalnya ikut terkirim atau tidak.
-      if([canAccess('lihat_modal'),canAccess('lihat_profit')].join()!==lama) segarkanData();
+      versiData++; if(currentUser) gantiIzin(p.new.perms); else kasirPerms=p.new.perms;
     } })
     .on('postgres_changes',{event:'*',schema:'public',table:'modal'}, p=>{
       if(p.eventType==='DELETE'||!p.new||!p.new.id) return;
-      modalDb.set(p.new.tabel+':'+p.new.id, p.new.data||{});
+      versiData++; modalDb.set(p.new.tabel+':'+p.new.id, p.new.data||{});
       const x=({stock,services,purchases}[p.new.tabel]||[]).find(x=>x.id===p.new.id);
       if(x){ pasangModal(p.new.tabel,x); if(currentUser) renderAll(); }
     })
     .on('postgres_changes',{event:'*',schema:'public',table:'activity_log'}, p=>{ applyRealtimeChange(activityLog,p,fromDbActivity); if(currentUser) renderAll(); })
     .on('postgres_changes',{event:'*',schema:'public',table:'face_enrollments'}, p=>{ applyRealtimeChange(faceEnrollments,p,fromDbFaceEnroll); })
-    .on('postgres_changes',{event:'*',schema:'public',table:'attendance_log'}, p=>{ applyRealtimeChange(attendanceLog,p,fromDbAttendance); if(currentUser && document.getElementById('absensi').classList.contains('active')) renderAttendanceTable(); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'attendance_log'}, p=>{ applyRealtimeChange(attendanceLog,p,fromDbAttendance); if(currentUser && document.getElementById('absensi').classList.contains('active')) renderAttendanceTable(); if(currentUser && document.body.dataset.page==='ruang') renderRuang(); })
     .subscribe(status=>{ if(status!=='SUBSCRIBED') pernahPutus=true; });
   /* Perubahan selama sambungan putus (laptop tidur, internet hilang) tidak dikirim ulang: ambil ulang semua saat tersambung lagi.
      shortcut: stateChangeCallbacks milik realtime-js 2.x, periksa lagi kalau supabase-js naik versi mayor. */
@@ -2574,15 +2580,33 @@ function setupRealtimeSync(){
     cb.open.push(()=>{ if(pernahPutus){ pernahPutus=false; setTimeout(segarkanData,1500); } });
   }
 }
+function gantiIzin(perms){
+  const modal=()=>[canAccess('lihat_modal'),canAccess('lihat_profit')].join(), lama=modal();
+  kasirPerms=perms; tataUlangMenu(); renderAll();
+  // Izin modal berubah: ambil ulang, server yang menentukan modalnya ikut terkirim atau tidak.
+  if(modal()!==lama) segarkanData();
+}
+/* Menu disusun ulang tanpa meninggalkan halaman yang sedang dibuka, kecuali halamannya tidak boleh lagi. */
+function tataUlangMenu(){
+  const page=document.body.dataset.page; buildNavMenu(page); buildTabbar();
+  if(document.body.dataset.page!==page) navTo(document.body.dataset.page);
+}
+/* Role, cabang, atau akses gaji akun ini diubah owner: langsung berlaku. true = layar sudah digambar ulang. */
+function segarkanAkun(){
+  const u=users.find(x=>x.id===currentUser.id); if(!u) return false;
+  const lama=currentUser; currentUser=u;
+  if(['name','role','branch','aksesGaji'].every(k=>(u[k]||'')===(lama[k]||''))) return false;
+  pasangAkun(); tataUlangMenu(); renderBranchSelect(); renderAll();
+  if(u.role!==lama.role||u.branch!==lama.branch) segarkanData();
+  return true;
+}
 let pernahPutus=false, segarkanJalan=false, terakhirSegar=Date.now();
 async function segarkanData(){
   if(DEMO_MODE || !currentUser || segarkanJalan) return;
   segarkanJalan=true;
-  const cabang=currentBranch;
   try{
-    await bootstrapData();
-    if(branches.some(b=>b.id===cabang)) currentBranch=cabang;
-    renderAll();
+    for(let i=0;i<4;i++){ const v=versiData; if(await bootstrapData(()=>i<3&&v!==versiData)) break; }
+    renderBranchSelect(); if(!segarkanAkun()) renderAll();
   }catch(e){ console.warn('Gagal menyegarkan data:', e); }
   finally{ segarkanJalan=false; terakhirSegar=Date.now(); }
 }
@@ -2615,18 +2639,18 @@ async function doLogin(){
     pesan('Tidak bisa terhubung ke server. Periksa internet, lalu coba lagi.');
     return;
   }
-  if(masuk.error){ pulihkanPesan(); alert('Username / password salah'); return; }
+  if(masuk.error && !masuk.error.status){ pesan('Tidak bisa terhubung ke server. Periksa internet, lalu coba lagi.'); return; }
+  if(masuk.error){ pulihkanPesan(); alert(masuk.error.status===429?'Terlalu sering mencoba masuk. Tunggu beberapa menit, lalu coba lagi.':masuk.error.status>=500?'Server sedang bermasalah. Coba lagi sebentar.':'Username / password salah'); return; }
 
   pesan('Memuat data toko...');
   const sebelumnyaDemo = DEMO_MODE;
   try{
     DEMO_MODE = false;
     await bootstrapData();
-    setupRealtimeSync();
   }catch(err){
     console.error('Gagal memuat data:', err);
     DEMO_MODE = sebelumnyaDemo;
-    try{ await sb.auth.signOut(); }catch(e){}
+    try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
     pesan('Gagal memuat data toko. Periksa internet, lalu coba lagi.');
     return;
   }
@@ -2635,7 +2659,7 @@ async function doLogin(){
   if(!found){
     /* Akun auth ada tapi tidak punya baris di app_users. Jangan biarkan masuk
        setengah jalan; keluarkan lagi supaya tidak ada sesi menggantung. */
-    try{ await sb.auth.signOut(); }catch(e){}
+    try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
     DEMO_MODE = sebelumnyaDemo;
     pesan('Akun ini belum terhubung ke data pengguna. Hubungi owner.');
     return;
@@ -2648,14 +2672,16 @@ async function doLogin(){
   }
   pulihkanPesan();
   currentUser = found;
+  setupRealtimeSync();
   // Masuk dari mode demo tanpa muat ulang: lembar gaji demo jangan terbawa ke akun asli.
   mgData={}; mgLembar=null; mgKotor=false;
   applyAppSettings();
   initApp();
 }
 
+/* scope local: akun yang sama di perangkat lain tidak ikut keluar. */
 async function doLogout(){
-  try{ if(sb) await sb.auth.signOut(); }catch(e){ console.error('Gagal keluar:',e); }
+  try{ if(sb) await sb.auth.signOut({scope:'local'}); }catch(e){ console.error('Gagal keluar:',e); }
   localStorage.removeItem('goedacsess_session');
   location.reload();
 }
@@ -2685,24 +2711,27 @@ function canAccess(permKey){
   return p===undefined||p===true;
 }
 
-function initApp(){
-  document.getElementById('loginScreen').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
+/* Nama di sidebar dan cabang awal. Cabang yang sedang dipilih dipertahankan kalau masih boleh. */
+function pasangAkun(){
   document.getElementById('userBox').innerHTML = `<b>${escH(currentUser.name)}</b><br><span style="font-size:11.5px;text-transform:capitalize">${currentUser.role}</span>`;
   if(currentUser.role==='kasir' && currentUser.branch && branches.some(b=>b.id===currentUser.branch)){
     currentBranch = currentUser.branch;
   } else if(currentUser.role==='manajer' && currentUser.branch){
     const myBranches=(currentUser.branch||'').split(',').map(x=>x.trim()).filter(Boolean);
-    const validBranch=myBranches.find(id=>branches.some(b=>b.id===id));
-    if(validBranch) currentBranch=validBranch;
+    const validBranch=myBranches.filter(id=>branches.some(b=>b.id===id));
+    if(validBranch.length&&!validBranch.includes(currentBranch)) currentBranch=validBranch[0];
   }
+}
+function initApp(){
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  pasangAkun();
   applyAppSettings();
   buildNavMenu();
   document.body.dataset.page=(document.querySelector('.page.active')||{}).id||'dashboard';
   buildTabbar();
   renderSidebarExit();
   renderBranchSelect();
-  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('id-ID',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   renderAll();
 }
 
@@ -2738,16 +2767,15 @@ function initApp(){
   try{
     if(!sb) throw new Error('Komponen aplikasi gagal dimuat dari internet. Sambungkan internet, lalu buka ulang aplikasi.');
     await bootstrapData();
-    setupRealtimeSync();
     applyAppSettings();
     document.getElementById('loadingScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
     const fresh = users.find(u=>u.authId===sesi.user.id);
-    if(fresh){ currentUser=fresh; initApp(); }
+    if(fresh){ currentUser=fresh; setupRealtimeSync(); initApp(); }
     else {
       /* Sesi auth sah tapi barisnya di app_users sudah tidak ada, misalnya
          usernya dihapus owner. Akhiri sesi supaya tidak menggantung. */
-      try{ await sb.auth.signOut(); }catch(e){}
+      try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
       masukDemo();
     }
   } catch(err){
@@ -2841,7 +2869,7 @@ function applyAppSettings(){
 const PAGE_HIDDEN_IOS=new Set(['absensi']);
 const isIOSApp=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='ios');
 const pageHidden=id=>PAGE_HIDDEN_IOS.has(id)&&isIOSApp();
-function buildNavMenu(){
+function buildNavMenu(tetap){
   const menu = document.getElementById('navMenu');
   menu.innerHTML = '';
   let firstPage = null;
@@ -2863,7 +2891,7 @@ function buildNavMenu(){
     el.innerHTML = `<span class="ico">${n.icon}</span><span>${n.label}</span>`;
     el.onclick = function(){ nav(n.id, this); };
     menu.appendChild(el);
-    if(!firstPage) firstPage = {id:n.id, el};
+    if(!firstPage || n.id===tetap) firstPage = {id:n.id, el};
   });
   if(firstPage){
     firstPage.el.classList.add('active');
@@ -2871,6 +2899,7 @@ function buildNavMenu(){
     document.getElementById(firstPage.id).classList.add('active');
     document.getElementById('pageTitle').textContent = NAV_DEF.find(x=>x.id===firstPage.id)?.label||'';
     updateTopbarMeta(firstPage.id);
+    document.body.dataset.page = firstPage.id;
   }
 }
 
@@ -2904,7 +2933,11 @@ function switchBranch(id){
   currentBranch=id;
   const badgeName=document.getElementById('topbarBranchName');
   if(badgeName) badgeName.textContent=branchName(currentBranch);
+  document.getElementById('aiResult').innerHTML=''; // review cabang sebelumnya
   renderAll();
+  const page=document.body.dataset.page;
+  if(page==='absensi') renderAbsensi();
+  else if(page==='ruang') renderRuang();
 }
 function openBranchModal(id){
   const b=id? branches.find(x=>x.id===id):{name:'',addr:'',phone:''};
@@ -2918,14 +2951,14 @@ async function saveBranch(id){
   const d={name:val('b_name'),addr:val('b_addr'),phone:val('b_phone')};
   if(!d.name){alert('Nama wajib');return;}
   if(id){
-    const b=branches.find(x=>x.id===id); Object.assign(b,d);
+    const b=branches.find(x=>x.id===id), lama={...b}; Object.assign(b,d);
     closeModal(); renderBranchSelect(); renderBranchTable();
-    await dbCall(sb.from('branches').update(d).eq('id',id), 'edit cabang');
+    if(!await dbCall(sb.from('branches').update(d).eq('id',id), 'edit cabang')){ Object.assign(b,lama); renderBranchSelect(); renderBranchTable(); }
   } else {
     if(demoTolakTambah()) return;
     const nb={id:gid(),...d}; branches.push(nb);
     closeModal(); renderBranchSelect(); renderBranchTable();
-    await dbCall(sb.from('branches').insert(nb), 'tambah cabang');
+    if(!await dbCall(sb.from('branches').insert(nb), 'tambah cabang')){ branches=branches.filter(x=>x.id!==nb.id); renderBranchSelect(); renderBranchTable(); }
   }
 }
 async function delBranch(id){
@@ -2939,11 +2972,13 @@ async function delBranch(id){
     alert('Tidak bisa hapus. Cabang ini masih ditugaskan ke: '+assignedUsers.map(u=>u.name).join(', ')+'. Ubah dulu cabang user tersebut di menu Kelola User.');
     return;
   }
-  if((await tanya('Hapus cabang ini?',{ok:'Hapus',bahaya:true}))){
+  const isi=[[services,'transaksi'],[stock,'barang'],[purchases,'pembelian'],[expenses,'pengeluaran'],[audits,'audit']].map(([a,n])=>[a.filter(x=>x.branch===id).length,n]).filter(x=>x[0]).map(x=>x.join(' ')).join(', ');
+  if((await tanya(`Hapus cabang ${branchName(id)}?`+(isi?`\n\nCabang ini masih berisi ${isi}. Datanya tidak bisa dibuka lagi setelah cabangnya dihapus.`:''),{ok:'Hapus',bahaya:true}))){
+    const lama=branches, aktif=currentBranch;
     branches=branches.filter(x=>x.id!==id);
     if(currentBranch===id) currentBranch=branches[0].id;
     renderBranchSelect(); renderAll();
-    await dbCall(sb.from('branches').delete().eq('id',id), 'hapus cabang');
+    if(!await dbCall(sb.from('branches').delete().eq('id',id), 'hapus cabang')){ branches=lama; currentBranch=aktif; renderBranchSelect(); renderAll(); }
   }
 }
 function renderBranchTable(){
@@ -2986,9 +3021,10 @@ function toggleUserBranchField(){
     ? 'Manajer bisa berpindah antar cabang yang dicentang, dengan hak akses manajer (lihat Hak Akses di Pengaturan).'
     : 'Kasir ini hanya bisa melihat & mengelola data cabang ini saja.';
 }
+let simpanUserJalan=false;
 async function saveUser(id){
   const role=val('u_role');
-  const d={name:val('u_name'),user:val('u_user'),pass:val('u_pass'),role,aksesGaji:role==='manajer'&&document.getElementById('u_gaji').checked};
+  const d={name:val('u_name').trim(),user:val('u_user').trim(),pass:val('u_pass'),role,aksesGaji:role==='manajer'&&document.getElementById('u_gaji').checked};
   if(role==='kasir'){ d.branch=val('u_branch'); if(!d.branch){alert('Pilih cabang untuk kasir ini');return;} }
   else if(role==='manajer'){
     const picked = branches.filter(b=>document.getElementById('ub_'+b.id)?.checked).map(b=>b.id);
@@ -2999,7 +3035,7 @@ async function saveUser(id){
   /* Saat mengubah user, password boleh dikosongkan yang berarti tidak diganti. */
   if(!id && !d.pass){alert('Password wajib untuk user baru');return;}
   if(d.pass && d.pass.length<6){alert('Password minimal 6 karakter');return;}
-  if(users.some(x=>x.user===d.user && x.id!==id)){alert('Username sudah dipakai');return;}
+  if(users.some(x=>String(x.user).toLowerCase()===d.user.toLowerCase() && x.id!==id)){alert('Username sudah dipakai');return;}
 
   if(DEMO_MODE){
     if(id){ const u=users.find(x=>x.id===id); Object.assign(u,d); }
@@ -3012,7 +3048,10 @@ async function saveUser(id){
      kalau gagal di tengah, akun auth dan baris app_users bisa tidak sinkron. */
   const arg = {p_id:id||gid(), p_name:d.name, p_username:d.user,
                p_password:d.pass||'', p_role:d.role, p_branch_id:d.branch||null};
-  const {error} = await sb.rpc(id?'ubah_user':'buat_user', arg);
+  if(simpanUserJalan) return; // ketukan kedua jangan membuat user yang sama lagi
+  simpanUserJalan=true;
+  const {error} = await sb.rpc(id?'ubah_user':'buat_user', arg).then(x=>x,e=>({error:e}));
+  simpanUserJalan=false;
   if(error){ alert('Gagal menyimpan user: '+error.message); return; }
   const lamaGaji=!!(id&&users.find(x=>x.id===id)?.aksesGaji);
   if(d.aksesGaji!==lamaGaji){
@@ -3053,7 +3092,7 @@ function renderPengaturan(){
   const ownerSection=document.getElementById('ownerOnlySettings');
   if(currentUser.role==='owner'){
     ownerSection.classList.remove('hidden');
-    const owner = users.find(u=>u.role==='owner');
+    const owner = currentUser; // bisa ada beberapa owner: yang diubah selalu akun sendiri
     if(owner){ document.getElementById('set_user').value=owner.user; document.getElementById('set_pass').value=''; }
     const ceklis=(pre,p)=>Object.entries(PERM_LABELS).filter(([k])=>pre!=='perm_'||!IZIN_MODAL.includes(k)).map(([k,v])=>`
       <div class="perm-item">
@@ -3070,8 +3109,8 @@ async function saveOwnerCredential(){
   const u=val('set_user').trim(), p=val('set_pass').trim();
   if(!u||!p){alert('Username dan password tidak boleh kosong');return;}
   if(p.length<6){alert('Password minimal 6 karakter');return;}
-  if(users.some(x=>x.user===u && x.role!=='owner')){alert('Username sudah dipakai user lain');return;}
-  const owner=users.find(x=>x.role==='owner');
+  const owner=users.find(x=>x.id===currentUser.id);
+  if(users.some(x=>String(x.user).toLowerCase()===u.toLowerCase() && x.id!==currentUser.id)){alert('Username sudah dipakai user lain');return;}
   if(!owner){alert('Data owner tidak ditemukan');return;}
 
   if(DEMO_MODE){ alert('Mode demo: perubahan kredensial tidak disimpan.'); return; }
@@ -3321,7 +3360,8 @@ if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'')){ const k
     }
   }
   function enhance(sel){
-    if(sel._cs||sel.multiple||sel.size>1) return;
+    // Tanpa induk: sudah digambar ulang sebelum pengamat ini jalan.
+    if(sel._cs||!sel.parentNode||sel.multiple||sel.size>1) return;
     const wrap=document.createElement('div');
     wrap.className='cs-wrap '+(sel.className||'');
     const st=sel.getAttribute('style'); if(st) wrap.setAttribute('style',st.replace(/display\s*:\s*[^;]+;?/i,''));
@@ -3358,6 +3398,7 @@ function nav(page,el){
   document.getElementById('pageTitle').textContent=titles[page]||page;
   updateTopbarMeta(page);
   closeMobileMenu();
+  if(document.body.dataset.page!==page) scrollTo({top:0,behavior:'instant'}); // jangan mewarisi posisi gulir halaman sebelumnya
   document.body.dataset.page=page; syncTabbar(page);
   if(page==='pengaturan') renderPengaturan();
   else if(page==='laporan') renderLaporanKeuangan();
@@ -3366,7 +3407,14 @@ function nav(page,el){
   else if(page==='ruang') renderRuang();
   else renderAll();
   // animasi hanya jalan saat halamannya terlihat, supaya tidak membakar baterai di latar
-  if(window.Office) Office.setActive(page==='ruang');
+  Office.setActive(page==='ruang');
+}
+/* iOS menggeser layar saat keyboard muncul: kepala halaman ikut turun supaya tidak tertimpa jam,
+   dan bilah bawah disembunyikan supaya tidak menutupi kolom yang sedang diisi. */
+if(window.visualViewport){
+  const vv=window.visualViewport, akar=document.documentElement;
+  const geser=()=>{ const y=vv.scale===1?Math.max(0,Math.round(vv.offsetTop)):0; akar.style.setProperty('--geser',y+'px'); akar.classList.toggle('geser',y>0); };
+  vv.addEventListener('resize',geser); vv.addEventListener('scroll',geser);
 }
 function toggleMobileMenu(){
   document.querySelector('.sidebar').classList.toggle('mobile-open');
@@ -3406,7 +3454,7 @@ function openStockModal(id){
       </div>
     </div>
     <div class="form-grid">
-      <div><label>Jumlah Stok</label><input id="m_qty" type="number" value="${s.qty}"></div>
+      <div><label>Jumlah Stok</label><input id="m_qty" type="number" value="${s.qty}" data-awal="${s.qty}"></div>
       <div><label>Stok Minimum</label><input id="m_min" type="number" value="${s.min}"></div>
       ${isOwner || canAccess('lihat_modal') || !id ? `<div><label>Harga Modal</label><input id="m_cost" type="text" inputmode="numeric" value="${fmtNum(s.cost)}" oninput="formatRupiahLive(this)"></div>` : `<div><label>Harga Modal</label><input type="text" value="(tersembunyi)" disabled style="background:var(--hover-bg);color:var(--gray)"></div>`}
       <div><label>Harga Jual</label><input id="m_price" type="text" inputmode="numeric" value="${fmtNum(s.price)}" oninput="formatRupiahLive(this)"></div>
@@ -3428,9 +3476,14 @@ async function saveStock(id){
   if(!Number.isInteger(d.min)||d.min<0){alert('Stok minimum harus bilangan bulat 0 atau lebih.');return;}
   if(d.cost<0||!(d.price>=0)){alert('Harga modal dan harga jual tidak boleh minus.');return;}
   if(id){
-    const item=stock.find(x=>x.id===id); const delta=d.qty-item.qty; Object.assign(item,d);
+    const item=stock.find(x=>x.id===id); if(!item){alert('Barang ini sudah dihapus.');return;}
+    // Dibanding angka saat form dibuka: stok yang terjual dari perangkat lain sementara itu tidak ikut dibatalkan.
+    const delta=d.qty-Number(document.getElementById('m_qty').dataset.awal), lama={...item};
+    if(item.qty+delta<0){alert(`Stok "${item.name}" baru saja berubah jadi ${item.qty}. Buka lagi lalu isi jumlahnya.`);return;}
+    Object.assign(item,d,{qty:item.qty+delta});
     closeModal(); renderAll();
-    if(await dbCall(sb.from('stock').update(toDbStockInfo(item)).eq('id',id), 'edit stok')) await dbUbahStok(item, delta, 'edit stok');
+    if(!await dbCall(sb.from('stock').update(toDbStockInfo(item)).eq('id',id), 'edit stok')){ Object.assign(item,lama); renderAll(); return; }
+    if(!await dbUbahStok(item, delta, 'edit stok')){ item.qty-=delta; renderAll(); }
   } else {
     if(demoTolakTambah()) return;
     const ns={id:gid(),branch:currentBranch,...d}; stock.push(ns);
@@ -3794,6 +3847,7 @@ async function setStatus(id,st,alasan=''){
   if(DEMO_MODE) return;
   /* Hanya berlaku kalau status di server masih sama dengan yang terlihat di sini: dua perangkat
      yang membatalkan transaksi yang sama tidak mengembalikan stok dua kali. */
+  versiData++;
   const {data,error}=await sb.from('services').update(upd).eq('id',id).eq('status',lama).select('id');
   if(error){ console.error('ubah status servis',error); alert('Gagal sinkron ke server (ubah status servis): '+error.message); batalkan(); return; }
   if(!data||!data.length){ batalkan(); alert('Status transaksi ini baru saja diubah di perangkat lain. Data dimuat ulang, coba lagi.'); segarkanData(); return; }
@@ -3811,7 +3865,8 @@ function ringkasPart(t){
   if(nama.length===1) return nama[0];
   return nama[0]+' +'+(nama.length-1)+' part lain';
 }
-function renderTransaksi(q=''){
+function renderTransaksi(q){
+  if(q==null) q=document.querySelector('#kasir .search-box')?.value||'';
   const showProfit = currentUser.role==='owner' || canAccess('lihat_profit');
   const showHapus = currentUser.role==='owner' || canAccess('hapus_transaksi');
   const showEditDate = currentUser.role==='owner' || canAccess('edit_tanggal');
@@ -3961,12 +4016,6 @@ function printNota(id){
   const b=branches.find(x=>x.id===t.branch)||{}, nd=notaData(t);
   const w=window.open('','','width=380,height=600');
   if(!w){ alert('Jendela cetak diblokir. Izinkan pop-up, lalu coba lagi.'); return; }
-  let partLines='';
-  if(t.parts&&t.parts.length){
-    t.parts.forEach(p=>{ partLines+=`<tr><td>${escH(p.partName)}${p.qty>1?' x'+p.qty:''}</td><td class="r">${rp(p.partPrice*(p.qty||1))}</td></tr>`; });
-  } else if(t.partName){
-    partLines=`<tr><td>${escH(t.partName)}</td><td class="r">${rp(t.partPrice)}</td></tr>`;
-  }
   /* Jendela cetak ini about:blank, jadi URL font harus absolut supaya ketemu. */
   const fontUrl = n => new URL('vendor/fonts/'+n, location.href).href;
   w.document.write(`<html><head><title>Nota ${escH(t.inv)}</title><style>
@@ -3988,8 +4037,7 @@ function printNota(id){
     </table>
     <div class="line"></div>
     <table>
-      <tr><td>${escH(t.issue||'Servis')}</td><td class="r">${rp(t.jasa)}</td></tr>
-      ${partLines}
+      ${nd.items.map(([k,v])=>`<tr><td>${escH(k)}</td><td class="r">${rp(v)}</td></tr>`).join('')}
     </table>
     <div class="line"></div>
     <table>
@@ -4398,6 +4446,7 @@ function pbVisible(){
 function pbRender(){
   if(!document.getElementById('pbPickList')) return;
   pbLoad();
+  if(!pbState.tglIsi) pbState.date=todayStr(); // belum dipilih sendiri: ikut hari ini walau aplikasi menyala semalaman
   /* barang yang sudah dihapus dari stok keluar dari draf; barang baru (belum ada di stok) tetap */
   const have=new Set(bStock().map(s=>s.id));
   pbState.items=pbState.items.filter(it=>it.kind==='new'||have.has(it.id));
@@ -4469,7 +4518,7 @@ function pbAdd(id){
 function pbRemove(i){ pbState.items.splice(i,1); pbPersist(); pbRenderPick(); pbRenderWork(); }
 async function pbClear(){
   if((pbState.items.length||pbState.vendor) && !(await tanya('Kosongkan daftar stok masuk?',{ok:'Kosongkan',bahaya:true}))) return;
-  pbState={...pbState,items:[],vendor:'',note:'',payStatus:'lunas',payAmount:0,savedAt:null};
+  pbState={...pbState,items:[],vendor:'',note:'',tglIsi:false,payStatus:'lunas',payAmount:0,savedAt:null};
   pbPersist(); pbRender();
 }
 function pbRowChanged(i){
@@ -4484,7 +4533,7 @@ function pbRowChanged(i){
 }
 function pbMetaChanged(){
   pbState.vendor=document.getElementById('pbVendor').value;
-  pbState.date=document.getElementById('pbDate').value||todayStr();
+  pbState.date=document.getElementById('pbDate').value||todayStr(); pbState.tglIsi=pbState.date!==todayStr();
   pbState.payStatus=document.getElementById('pbPayStatus').value;
   pbState.payAmount=pbNum(document.getElementById('pbPayAmount').value);
   pbState.method=metodeDipilih('pb');
@@ -4509,8 +4558,11 @@ function addNewPurchaseItem(){
   closeModal(); pbPersist(); pbRenderWork();
   const q=document.getElementById('pbQty_'+(pbState.items.length-1)); if(q){ q.focus(); q.select(); }
 }
+let pbBaruSimpan=0;
 async function savePurchases(){
   const items=pbState.items;
+  // Ketukan kedua setelah simpan yang berhasil: diam saja, jangan terlihat seperti gagal.
+  if(!items.length&&Date.now()-pbBaruSimpan<1500) return;
   if(!items.length){ alert('Pilih minimal satu barang.'); return; }
   for(const it of items){
     if(!Number.isInteger(it.qty)||it.qty<1){ alert(`Qty "${pbNameOf(it)}" harus bilangan bulat 1 atau lebih.`); return; }
@@ -4522,7 +4574,7 @@ async function savePurchases(){
   const kosong=pbState.payStatus==='belum'&&items.find(it=>!pbLihat(it));
   if(kosong){ alert(`Isi dulu modal "${pbNameOf(kosong)}". Stok Masuk yang belum lunas butuh harga belinya supaya utangnya tercatat benar.`); return; }
   if(demoTolakTambah()) return;
-  const t=pbTotals();
+  const t=pbTotals(), cab=currentBranch, draf=pbState;
   let remaining=pbState.payStatus==='belum'?Math.min(pbState.payAmount||0,t.total):t.total;
   const date=pbState.date||todayStr(), supplier=pbState.vendor.trim(), note=(pbState.note||'').trim(), method=pbState.method||'Cash';
   // Semua barang dalam satu simpan memakai jam yang sama: di Riwayat jadi satu kelompok Stok Masuk.
@@ -4536,29 +4588,38 @@ async function savePurchases(){
       stock.push(stockRec); isNew=true;
       restore=()=>{ stock=stock.filter(x=>x.id!==stockRec.id); };
     } else {
-      stockRec=stock.find(x=>x.id===it.id); const qLama=stockRec.qty, cLama=stockRec.cost;
+      stockRec=stock.find(x=>x.id===it.id); const cLama=stockRec.cost;
       stockRec.qty+=it.qty; if(pbLihat(it)) stockRec.cost=modalMasuk(it.cost);
-      restore=()=>{ stockRec.qty=qLama; stockRec.cost=cLama; };
+      restore=()=>{ stockRec.qty-=it.qty; stockRec.cost=cLama; };
     }
     const np={id:gid(),branch:currentBranch,date,itemId:stockRec.id,itemName:stockRec.name,qty:it.qty,cost:beli,total,supplier,paidAmount,paymentMethod:method,at,...(note?{note}:{})};
     purchases.unshift(np);
     return {it,stockRec,isNew,restore,np};
   });
+  // Dikosongkan sebelum menunggu server, supaya ketukan kedua tidak menyimpan barang yang sama lagi.
+  const bersih={vendor:'',note:'',time:'',date:todayStr(),tglIsi:false,payStatus:'lunas',payAmount:0,savedAt:null};
+  pbState={...pbState,items:[],...bersih}; pbPersist(); pbBaruSimpan=Date.now();
+  // Daftarnya memendek setelah disimpan: ketukan kedua bisa mengenai tombol metode bayar di bawah jari.
+  const hal=document.getElementById('pembelian'); hal.inert=true; setTimeout(()=>{ hal.inert=false; },800);
   renderAll();
   const failed=[];
   for(const j of jobs){
-    const stokOk=j.isNew
-      ? await dbCall(sb.from('stock').insert(toDbStock(j.stockRec)),'tambah stok baru dari pembelian',true)
-      : (await dbCall(sb.from('stock').update(toDbStockInfo(j.stockRec)).eq('id',j.stockRec.id),'update modal dari pembelian',true)
-         && await dbUbahStok(j.stockRec, j.it.qty, 'update stok dari pembelian'));
-    const beliOk=stokOk && await dbCall(sb.from('purchases').insert(toDbPurchase(j.np)),'simpan pembelian',true);
-    if(!beliOk){
-      purchases=purchases.filter(x=>x.id!==j.np.id); j.restore(); failed.push(j.it);
-    }
+    // Catatan dulu, stok belakangan: kalau catatannya ditolak, stok di server belum bergerak sama sekali.
+    const barangOk=!j.isNew || await dbCall(sb.from('stock').insert({...toDbStock(j.stockRec),qty:0}),'tambah barang baru dari pembelian',true);
+    const beliOk=barangOk && await dbCall(sb.from('purchases').insert(toDbPurchase(j.np)),'simpan pembelian',true);
+    const modalOk=beliOk && (j.isNew || await dbCall(sb.from('stock').update(toDbStockInfo(j.stockRec)).eq('id',j.stockRec.id),'update modal dari pembelian',true));
+    if(modalOk && await dbUbahStok(j.stockRec, j.it.qty, 'update stok dari pembelian')) continue;
+    purchases=purchases.filter(x=>x.id!==j.np.id); j.restore(); failed.push(j.it);
+    if(beliOk) await dbCall(sb.from('purchases').delete().eq('id',j.np.id),'batalkan pembelian',true);
+    if(j.isNew&&barangOk) await dbCall(sb.from('stock').delete().eq('id',j.stockRec.id),'batalkan barang baru',true);
+    else if(modalOk) await dbCall(sb.from('stock').update(toDbStockInfo(j.stockRec)).eq('id',j.stockRec.id),'kembalikan modal dari pembelian gagal',true);
   }
-  pbState.items=failed;
-  if(!failed.length){ pbState={...pbState,vendor:'',note:'',time:'',payStatus:'lunas',payAmount:0,savedAt:null}; }
-  pbPersist(); renderAll(); pbRender();
+  if(failed.length){
+    const sisa={...draf,items:failed};
+    if(currentBranch===cab){ pbState={...sisa,items:[...failed,...pbState.items]}; pbPersist(); }
+    else { const kini=pbState, cabKini=currentBranch; currentBranch=cab; pbState=sisa; pbPersist(); currentBranch=cabKini; pbState=kini; }
+  }
+  renderAll();
   if(failed.length) alert(`${failed.length} BARANG TIDAK TERSIMPAN:\n\n${failed.map(i=>'- '+pbNameOf(i)).join('\n')}\n\nKoneksi ke server bermasalah, jadi catatan barang itu dibatalkan dan stoknya dikembalikan. Barang lain sudah tersimpan. Periksa koneksi lalu simpan lagi; barang yang gagal masih ada di daftar.`);
 }
 /* Hapus Stok Masuk = batalkan pembeliannya: stok barang dikurangi lagi sebanyak qty-nya,
@@ -4711,7 +4772,7 @@ async function renderManajemen(){
     pg.inert=true; st.textContent='Memuat...';
     const {data,error}=await sb.from('payroll').select('*');
     pg.inert=false;
-    if(error){ mgLembar=null; st.textContent=/payroll/.test(error.message)?'Tabel gaji belum ada. Jalankan supabase/migrasi-5-manajemen-gaji.sql di Supabase.':'Gagal memuat: '+error.message; return; }
+    if(error){ mgLembar=null; st.textContent=tabelModalBelumAda(error)?'Tabel gaji belum ada. Jalankan supabase/migrasi-5-manajemen-gaji.sql di Supabase.':'Gagal memuat: '+error.message; return; }
     mgData={}; (data||[]).forEach(r=>{ mgData[r.month]=r.data; });
   }
   mgMuatBulan(m.value);
@@ -4930,7 +4991,8 @@ async function importStockCSV(file){
   if(!(await tanya('Import akan menambah barang baru ke cabang '+branchName(currentBranch)+'. Barang yang sudah ada (SKU sama, atau nama sama bila tanpa SKU) tidak ditambah dobel, hanya modal, harga jual, SKU, dan kategorinya yang dilengkapi. Jumlah stok barang yang sudah ada tidak diubah. Lanjutkan?',{ok:'Import'}))){ reset(); return; }
   const run=async rows=>{
     let added=0, updated=0, skipped=0, failed=0;
-    const mine=()=>stock.filter(x=>x.branch===currentBranch);
+    const cab=currentBranch; // pindah cabang di tengah impor tidak boleh memindahkan sisanya
+    const mine=()=>stock.filter(x=>x.branch===cab);
     for(const row of rows){
       const name=String(pickCol(row,'name')).trim();
       // Kelola menampilkan barang tanpa nama (mis. kategori JASA) sebagai "-"
@@ -4953,7 +5015,7 @@ async function importStockCSV(file){
         if(ok){ Object.assign(ex,next); updated++; } else failed++;
         continue;
       }
-      const ns={ id:gid(), branch:currentBranch, name, sku, category,
+      const ns={ id:gid(), branch:cab, name, sku, category,
         qty:Math.max(0,parseMoney(qtyRaw)), min:minRaw===''?3:Math.max(0,parseMoney(minRaw)), cost, price };
       const ok=await dbCall(sb.from('stock').insert(toDbStock(ns)), 'import stok: '+name);
       if(ok){ stock.push(ns); added++; } else failed++;
@@ -4994,16 +5056,16 @@ async function importServiceCSV(file){
   Papa.parse(file, {
     header:true, skipEmptyLines:true,
     complete: async (result)=>{
-      let added=0, failed=0;
+      let added=0, failed=0, gagal=0; const cab=currentBranch;
       for(const row of result.data){
         const cust=(row['Customer']||'').trim();
-        const date=(row['Tanggal(YYYY-MM-DD)']||todayStr()).trim();
-        if(!cust){ failed++; continue; }
-        const jasa=+row['Biaya Jasa']||0;
+        const tgl=(row['Tanggal(YYYY-MM-DD)']||'').trim(), date=tgl?tglImpor(tgl):todayStr();
+        if(!cust||!date){ failed++; continue; }
+        const jasa=parseRupiah(row['Biaya Jasa']);
         const payStatus=(row['Status Bayar(Lunas/Belum)']||'Lunas').trim().toLowerCase();
         const inv='INV'+Date.now().toString().slice(-7)+Math.floor(Math.random()*100);
         const ns={
-          id:gid(), branch:currentBranch, inv, date,
+          id:gid(), branch:cab, inv, date,
           cust, phone:(row['No HP']||'').trim(), device:(row['Device']||'').trim(), issue:(row['Jenis Servis']||'').trim(),
           parts:[], partName:'', partCost:0, partPrice:0,
           jasa, revenue:jasa, cogs:0,
@@ -5011,11 +5073,11 @@ async function importServiceCSV(file){
           paidAmount: payStatus.startsWith('belum')?0:jasa
         };
         services.unshift(ns);
-        await dbCall(sb.from('services').insert(toDbService(ns)), 'import transaksi: '+cust);
-        added++;
+        if(await dbCall(sb.from('services').insert(toDbService(ns)), 'import transaksi: '+cust, true)) added++;
+        else { gagal++; services=services.filter(x=>x.id!==ns.id); }
       }
       renderAll();
-      alert(`Import selesai. Berhasil: ${added} transaksi${failed?`, dilewati (nama customer kosong): ${failed}`:''}.`);
+      alert(`Import selesai. Berhasil: ${added} transaksi${failed?`, dilewati (nama customer kosong atau tanggal tidak terbaca): ${failed}`:''}${gagal?`, gagal disimpan ke server: ${gagal}`:''}.`);
       document.getElementById('importServiceFile').value='';
     },
     error: (err)=>{ alert('Gagal membaca file CSV: '+err.message); document.getElementById('importServiceFile').value=''; }
@@ -5356,9 +5418,8 @@ function calcStats(start,end){
 }
 function calcPaymentBreakdown(start,end){
   const sv=bServicesSah().filter(s=>s.date>=start && s.date<=end);
-  const byMethod={};
-  sv.forEach(s=>{ const ps=s.payments&&s.payments.length>1?s.payments:[{method:s.paymentMethod||'Cash',amount:1}]; const tot=ps.reduce((a,p)=>a+(p.amount||0),0)||1; ps.forEach(p=>{ byMethod[p.method]=(byMethod[p.method]||0)+Math.round(s.revenue*(p.amount||0)/tot); }); });
-  return byMethod;
+  const m={}; sv.forEach(s=>bagiMetode(m,s,s.revenue||0));
+  return Object.fromEntries(urutMetode(m).map(x=>[x.nama,x.jumlah]));
 }
 function getTimeSeries(sv,ex){
   const map={};
@@ -5398,18 +5459,15 @@ function getStockCategoryData(sk){
 function getDeviceSeries(sv){
   const map={};
   sv.forEach(s=>{
-    let series='Lainnya';
+    let series='Lainnya', m;
     const dev=(s.device||'').toLowerCase();
-    if(dev.includes('15')) series='iPhone 15 Series';
-    else if(dev.includes('14')) series='iPhone 14 Series';
-    else if(dev.includes('13')) series='iPhone 13 Series';
-    else if(dev.includes('12')) series='iPhone 12 Series';
-    else if(dev.includes('11')) series='iPhone 11 Series';
-    else if(dev.includes('xr')||dev.includes('xs')||dev.includes('x')) series='iPhone X/XR/XS';
-    else if(dev.includes('ipad')) series='iPad';
-    else if(dev.includes('mac')||dev.includes('book')) series='MacBook';
+    if(dev.includes('ipad')) series='iPad';
+    else if(dev.includes('mac')) series='MacBook';
     else if(dev.includes('watch')) series='Apple Watch';
-    else if(dev.includes('7')||dev.includes('8')||dev.includes('6')) series='iPhone 6/7/8';
+    else if(/samsung|galaxy|xiaomi|redmi|poco|oppo|vivo|realme|infinix|tecno|itel|huawei|honor|asus|nokia|pixel/.test(dev)) series='Lainnya';
+    else if(m=dev.match(/(?:^|\D)(1[1-9])(?!\d)/)) series='iPhone '+m[1]+' Series';
+    else if(/(?:^|[^a-z]|iphone)x(?:r|s|\b)/.test(dev)) series='iPhone X/XR/XS';
+    else if(/(?:^|\D)[678](?!\d)/.test(dev)) series='iPhone 6/7/8';
     if(!map[series]) map[series]={name:series,count:0,revenue:0};
     map[series].count++; map[series].revenue+=s.revenue||0;
   });
@@ -5497,6 +5555,7 @@ function renderDashboard(){
     if(toEl && !toEl.value) toEl.value=def.end;
     start=fromEl?fromEl.value:def.start;
     end=toEl?toEl.value:def.end;
+    if(start>end) [start,end]=[end,start];
   } else {
     if(customEl) customEl.style.display='none';
     ({start,end}=getDateRange(period));
@@ -5602,8 +5661,8 @@ function generateAIReview(){
   if(st.netProfit<0)warnings.push(`Profit bersih <b>MINUS ${rp(Math.abs(st.netProfit))}</b>. Pengeluaran melebihi profit kotor!`);
   else insights.push(`Profit bersih <b>${rp(st.netProfit)}</b> (net margin ${netMargin.toFixed(1)}%).`);
   }
-  if(topPart)insights.push(`Sparepart terlaris: <b>${topPart[0]}</b> (${topPart[1]}x). Jaga ketersediaan.`);
-  if(topExp)insights.push(`Pengeluaran terbesar: <b>${topExp[0]}</b> ${rp(topExp[1])} (${(topExp[1]/st.totalExpense*100).toFixed(0)}%).`);
+  if(topPart)insights.push(`Sparepart terlaris: <b>${escH(topPart[0])}</b> (${topPart[1]}x). Jaga ketersediaan.`);
+  if(topExp)insights.push(`Pengeluaran terbesar: <b>${escH(topExp[0])}</b> ${rp(topExp[1])} (${(topExp[1]/st.totalExpense*100).toFixed(0)}%).`);
   insights.push(`Rata-rata nilai/transaksi: <b>${rp(avgTrx)}</b>.`);
   if(pending>0)insights.push(`Ada <b>${pending} servis berstatus "Selesai"</b> belum diambil customer.`);
   if(low.length)warnings.push(`<b>${low.length} part menipis</b>: ${escH(low.map(s=>s.name).join(', '))}.`);
@@ -5629,7 +5688,7 @@ function generateAIReview(){
 
   /* SARAN SALES & UPSELLING */
   let sales=[];
-  if(topDevice) sales.push(`Device paling sering diservis: <b>${topDevice[0]}</b> (${topDevice[1]}x). Prioritaskan stok sparepart untuk device ini.`);
+  if(topDevice) sales.push(`Device paling sering diservis: <b>${escH(topDevice[0])}</b> (${topDevice[1]}x). Prioritaskan stok sparepart untuk device ini.`);
   const lcdCount=sv.filter(s=>/lcd|layar|glass|screen/i.test(s.issue||'')).length;
   if(lcdCount>0) sales.push(`Ada <b>${lcdCount} servis LCD/layar</b>. Tawarkan tempered glass atau anti gores sebagai add-on saat unit diambil.`);
   const bateraiCount=sv.filter(s=>/baterai|battery/i.test(s.issue||'')).length;
@@ -5640,12 +5699,12 @@ function generateAIReview(){
 
   /* IDE KONTEN MARKETING */
   let content=[];
-  if(topDevice) content.push(`Buat konten "before-after" hasil servis <b>${topDevice[0]}</b> untuk Instagram/TikTok, device ini paling sering ditangani di toko ini.`);
+  if(topDevice) content.push(`Buat konten "before-after" hasil servis <b>${escH(topDevice[0])}</b> untuk Instagram/TikTok, device ini paling sering ditangani di toko ini.`);
   if(lcdCount>1) content.push('Buat video edukasi singkat "Tanda-tanda LCD iPhone perlu diganti", relevan karena servis LCD cukup sering.');
   if(low.length) content.push(`Buat promo flash sale untuk item stok menipis (${escH(low.slice(0,2).map(s=>s.name).join(', '))}) supaya cepat restock & tetap ada penjualan.`);
   content.push('Posting testimoni customer 2-3x/minggu untuk membangun kepercayaan calon customer baru.');
   content.push('Buat konten "tips merawat HP" mingguan, cara halus menawarkan servis tanpa terkesan memaksa.');
-  if(topCustomers.length) content.push(`Ucapkan terima kasih khusus (DM/WA) ke ${topCustomers.length} customer dengan transaksi terbesar bulan ini, untuk menjaga hubungan jangka panjang.`);
+  if(topCustomers.length) content.push(`Ucapkan terima kasih khusus (DM/WA) ke ${topCustomers.length} customer dengan transaksi terbesar, untuk menjaga hubungan jangka panjang.`);
 
   const score=Math.max(0,Math.min(100,Math.round(netMargin*1.5+margin*0.5+(low.length?0:15)-(st.netProfit<0?40:0))));
   const grade=score>=75?'A (Sangat Baik)':score>=60?'B (Baik)':score>=40?'C (Cukup)':'D (Perlu Perbaikan)';
@@ -5750,14 +5809,14 @@ async function saveActivity(){
   activityLog.unshift(na);
   document.getElementById('act_note').value='';
   renderAll();
-  await dbCall(sb.from('activity_log').insert(toDbActivity(na)), 'simpan aktivitas harian');
+  if(!await dbCall(sb.from('activity_log').insert(toDbActivity(na)), 'simpan aktivitas harian')){ activityLog=activityLog.filter(x=>x.id!==na.id); const i=document.getElementById('act_note'); if(!i.value) i.value=note; renderAll(); }
 }
 async function delActivity(id){
   if(currentUser.role!=='owner'){alert('Hanya owner yang bisa hapus catatan aktivitas');return;}
   if((await tanya('Hapus catatan ini?',{ok:'Hapus',bahaya:true}))){
-    activityLog=activityLog.filter(x=>x.id!==id);
+    const i=activityLog.findIndex(x=>x.id===id), a=activityLog[i]; activityLog=activityLog.filter(x=>x.id!==id);
     renderAll();
-    await dbCall(sb.from('activity_log').delete().eq('id',id), 'hapus aktivitas');
+    if(!await dbCall(sb.from('activity_log').delete().eq('id',id), 'hapus aktivitas')&&a){ activityLog.splice(i,0,a); renderAll(); }
   }
 }
 function renderActivity(){
@@ -6240,7 +6299,13 @@ async function doFaceEnroll(){
   document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg>Wajah berhasil didaftarkan untuk <b>${escH(nama)}</b>`;
   renderFaceNames();
 }
+/* Satu deteksi dalam satu waktu: ketukan kedua dulu langsung tercatat sebagai absen pulang. */
+let absenJalan=false;
 async function doFaceCheckIn(){
+  if(absenJalan) return;
+  absenJalan=true; try{ await prosesAbsen(); } finally{ absenJalan=false; }
+}
+async function prosesAbsen(){
   if(!faceModelsLoaded){ alert('Model pengenalan wajah belum siap, tunggu sebentar lalu coba lagi.'); return; }
   if(!faceStream){ alert('Ketuk Nyalakan Kamera dulu.'); return; }
   if(!faceEnrollments.length){ alert('Belum ada wajah terdaftar. Daftarkan wajah dulu sebelum absen.'); return; }
@@ -6275,9 +6340,13 @@ async function logAttendance(user, nama=user.name){
   const time=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
   const na={id:gid(), userId:user.id, userName:nama, branch:currentBranch, date:today, checkType, time};
   attendanceLog.unshift(na);
-  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg><b>${escH(nama)}</b> berhasil absen <b>${checkType}</b> jam ${time}`;
+  document.getElementById('faceStatusText').textContent='Menyimpan absen...';
   renderAttendanceTable();
-  await dbCall(sb.from('attendance_log').insert(toDbAttendance(na)), 'catat absensi');
+  if(!await dbCall(sb.from('attendance_log').insert(toDbAttendance(na)), 'catat absensi')){
+    attendanceLog=attendanceLog.filter(a=>a.id!==na.id); renderAttendanceTable();
+    document.getElementById('faceStatusText').textContent='Absen belum tersimpan. Periksa koneksi, lalu coba lagi.'; return;
+  }
+  document.getElementById('faceStatusText').innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:-3px;margin-right:5px"><polyline points="20 6 9 17 4 12"/></svg><b>${escH(nama)}</b> berhasil absen <b>${checkType}</b> jam ${time}`;
 }
 function renderAttendanceTable(){
   const list=attendanceLog.filter(a=>a.branch===currentBranch).slice(0,50);
@@ -6346,7 +6415,7 @@ function riwRange(){
     const f=document.getElementById('riwCustomFrom'), t=document.getElementById('riwCustomTo'), def=getDateRange('bulan_ini');
     if(!f.value) f.value=def.start;
     if(!t.value) t.value=def.end;
-    return {start:f.value,end:t.value};
+    return f.value<=t.value?{start:f.value,end:t.value}:{start:t.value,end:f.value};
   }
   custom.classList.add('hidden');
   return getDateRange(period==='all'?'semua':period);
@@ -6530,6 +6599,9 @@ function riwToggleFilters(){
 
 /* ============ RENDER ALL ============ */
 function renderAll(){
+  document.getElementById('todayDate').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const fokus=document.activeElement; let pilih=null;
+  try{ pilih=[fokus.selectionStart,fokus.selectionEnd]; }catch(e){}
   renderHome();
   renderDashboard();
   renderStok();
@@ -6541,6 +6613,10 @@ function renderAll(){
   renderRiwayat();
   renderActivity();
   if(currentUser.role==='owner'){ renderBranchTable(); renderUserTable(); }
+  if(document.body.dataset.page==='laporan'&&bolehLaporan()) renderLaporanKeuangan();
+  // Kolom yang sedang diketik ikut digambar ulang saat data baru masuk: kembalikan kursornya.
+  if(fokus&&fokus.id&&!fokus.isConnected){ const b=document.getElementById(fokus.id);
+    if(b){ b.focus({preventScroll:true}); try{ if(pilih&&pilih[0]!=null) b.setSelectionRange(...pilih); }catch(e){} } }
 }
 /* ============ RUANG TOKO ============
    Kantor pixel yang isinya bukan hiasan: tiap meja adalah satu orang di cabang aktif,
@@ -6612,7 +6688,7 @@ const Office = (function(){
   function drawPerson(s,x,base){
     // Ketukan badan = ritme kerja. Makin banyak unit yang mengantre, makin cepat.
     let bob=0;
-    if(!reduceMotion && playing){
+    if(playing){
       const speed=2.0+Math.min(busy,8)*0.35;
       bob=Math.sin(t*speed+s.phase)>0?0:1;
     }
@@ -6755,8 +6831,10 @@ const Office = (function(){
 
     seats=staff.slice(0,8).map((u,i)=>{
       const mine=todayLog.filter(a=>a.userId===u.id);
-      const masuk=mine.filter(a=>a.checkType==='masuk').pop();
-      const pulang=mine.filter(a=>a.checkType==='pulang').pop();
+      // Satu akun bisa dipakai beberapa teknisi: mejanya baru kosong kalau semuanya sudah pulang.
+      const sudahPulang=a=>mine.some(b=>b.checkType==='pulang'&&(b.userName||'')===(a.userName||''));
+      const masuk=mine.filter(a=>a.checkType==='masuk'&&!sudahPulang(a)).pop();
+      const pulang=!masuk&&mine.find(a=>a.checkType==='pulang');
       const h=hashOf(u.name);
       return {
         id:u.id, name:u.name,
@@ -6783,7 +6861,7 @@ const Office = (function(){
   function frame(ts){
     const dt = lastTs ? Math.min((ts-lastTs)/1000, 0.1) : 0;
     lastTs=ts;
-    if(active && playing && !reduceMotion){
+    if(active && playing){
       t+=dt; render();
       acc+=dt;
       if(acc>0.4){ acc=0; syncLabels(); }

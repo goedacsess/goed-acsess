@@ -108,6 +108,8 @@ function createWindow() {
     show: false
   });
 
+  // Di Mac aplikasi tetap hidup setelah jendelanya ditutup; kabar pembaruan jangan dikirim ke jendela yang sudah tidak ada.
+  mainWindow.on('closed', () => { mainWindow = null; });
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
